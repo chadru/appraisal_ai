@@ -19,6 +19,7 @@ Your corrections are YOUR data. The training/ directory is gitignored — it
 never leaves your machine and is never part of this repository.
 """
 import argparse
+import contextlib
 import datetime
 import hashlib
 import json
@@ -51,6 +52,38 @@ def validate(rec):
         raise ValueError(f'severity must be one of {SEVERITIES}')
 
 
+@contextlib.contextmanager
+def _seed_lock():
+    """Exclusive cross-process lock around the read-check-append sequence.
+
+    Without this, N concurrent captures of the same lesson all pass the
+    dedup check and all append (observed: 48 simultaneous captures → 48
+    identical rows). POSIX uses flock; Windows uses msvcrt byte locking.
+    """
+    lock_path = SEED + '.lock'
+    os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+    f = open(lock_path, 'a+')
+    try:
+        try:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        except ImportError:
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    finally:
+        f.close()
+
+
 def load_seed():
     if not os.path.exists(SEED):
         return []
@@ -70,36 +103,51 @@ def capture(rec):
     rec.setdefault('tags', [])
     rec['id'] = correction_id(rec)
 
-    existing = load_seed()
-    if any(r.get('id') == rec['id'] for r in existing):
-        return {'id': rec['id'], 'seed_appended': False, 'indexed': False,
-                'note': 'duplicate — already captured'}
-
-    os.makedirs(os.path.dirname(SEED), exist_ok=True)
-    with open(SEED, 'a', encoding='utf-8') as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    with _seed_lock():
+        existing = load_seed()
+        if any(r.get('id') == rec['id'] for r in existing):
+            return {'id': rec['id'], 'seed_appended': False, 'indexed': False,
+                    'note': 'duplicate — already captured'}
+        with open(SEED, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + '\n')
 
     indexed = False
+    index_error = None
     try:
         import correction_memory
         indexed = correction_memory.index_one(rec)
-    except Exception:
-        indexed = False  # Tier 1: JSONL only — retrieval reads the file directly
-    return {'id': rec['id'], 'seed_appended': True, 'indexed': indexed}
+    except ImportError:
+        pass  # Tier 1: JSONL only — retrieval reads the file directly
+    except Exception as e:  # real indexing failure — say so, don't hide it
+        index_error = f'{e.__class__.__name__}: {e}'
+        print(f'WARNING: vector indexing failed ({index_error}). The lesson IS '
+              f'saved in the JSONL; run capture_correction.py --sync after '
+              f'fixing the index.', file=sys.stderr)
+
+    out = {'id': rec['id'], 'seed_appended': True, 'indexed': indexed}
+    if index_error:
+        out['index_error'] = index_error
+    return out
 
 
 def sync():
-    """Idempotently (re)index every seed row — the vector index can never lag
-    the JSONL. No-op (with a note) when the ML tier is not installed."""
-    rows = load_seed()
+    """Transactionally reconcile the vector index with the JSONL: upsert every
+    seed row AND prune index entries whose row was deleted (so removing a
+    confidential lesson from the JSONL also removes its vector). No-op with a
+    note when the ML tier is not installed."""
+    with _seed_lock():
+        rows = load_seed()
     try:
         import correction_memory
-        n = correction_memory.index_all(rows)
-        return {'rows': len(rows), 'indexed': n}
+    except ImportError as e:
+        return {'rows': len(rows), 'indexed': 0,
+                'note': f'correction_memory not importable ({e})'}
+    try:
+        result = correction_memory.sync_index(rows)
     except Exception as e:
         return {'rows': len(rows), 'indexed': 0,
-                'note': f'ML tier unavailable ({e.__class__.__name__}) — '
-                        f'Tier 1 keyword retrieval reads the JSONL directly'}
+                'error': f'index sync failed — {e.__class__.__name__}: {e}'}
+    return {'rows': len(rows), **result}
 
 
 def main():

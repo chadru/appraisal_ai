@@ -51,23 +51,31 @@ card or the aggregator sheet — aggregator "Document Number" is typically the
 county reception number).
 
 - **Price from the documentary/transfer fee.** In Colorado the state documentary
-  fee is $0.01 per $100, so **price = doc fee ÷ 0.0001** (e.g. fee $363.73 →
-  $3,637,300). Other states have their own transfer-tax rates — parameterize.
-  This beats every secondary source; when the aggregator and the doc fee
-  disagree, the doc fee wins.
+  fee is $0.01 per $100, so **implied price = doc fee ÷ 0.0001** (e.g. fee
+  $363.73 → $3,637,300). Other states have their own transfer-tax rates —
+  parameterize. Treat the implied price as strong primary evidence, **not an
+  automatic override**: before concluding a discrepancy, reconcile (a) fee
+  exemptions and declaration-based filings (states carve out exempt transfer
+  classes), (b) whether the deed conveys MORE parcels than the comp (fee covers
+  the whole consideration), and (c) non-cash consideration. When the aggregator
+  and the reconciled doc-fee price still disagree, report both figures and the
+  discrepancy — the appraiser decides which governs.
 - **Legal description** — confirm WHICH parcels the deed conveys. A single deed
   can convey multiple lots (blended price!), and the aggregator may attribute
   the price to only one of them.
 - **Grantor/grantee vs. aggregator "recorded/true buyer"** — and note
   addresses. Two different buyer LLCs registered at the SAME office suite,
   buying adjacent lots from one seller on the same day with sequential
-  reception numbers = ONE disposition event, not independent comps. Check the
-  Secretary of State business registry when relatedness matters.
+  reception numbers is a strong **related-disposition indicator** — flag it,
+  document the evidence (Secretary of State business registry when relatedness
+  matters), and let the appraiser decide whether the sales are independent
+  comps or one disposition event.
 
 ## Step 3 — Screening rules (apply to every set)
 
-- **Exclude "Allocated" prices** — portfolio/multi-property allocations are
-  accounting artifacts, not market prices.
+- **Flag "Allocated" prices** — portfolio/multi-property allocations are
+  usually accounting artifacts rather than negotiated market prices. Flag them
+  with the allocation evidence; inclusion or exclusion is the appraiser's call.
 - **Catch improved sales in land exports** — read the transaction notes; if
   they describe a building and a $/SF-of-building price, it is not a land comp
   no matter what export it arrived in.

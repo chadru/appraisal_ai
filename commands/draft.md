@@ -54,10 +54,11 @@ from lxml import etree
 sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import (
     W, load_md, reset_change_id, get_paragraph_text,
-    tracked_replace_across_runs, merge_all_runs,
+    tracked_replace_across_runs, tracked_replace_value, merge_all_runs,
     find_table_by_text, get_table_rows, remove_table_rows, add_table_row,
     remove_rows_by_text, find_paragraphs_between, remove_paragraphs,
     make_paragraph, insert_paragraphs_after,
+    save_docx, verify_tracking, is_file_locked,
 )
 
 # --- Config ---
@@ -70,7 +71,8 @@ TC_TAG = f'{W}tc'
 
 # --- Load data ---
 project_data = load_md(os.path.join(PROJECT_PATH, 'data.md'))
-ref_data = load_md(os.path.expanduser(f'${CLAUDE_PLUGIN_ROOT}/templates/{TEMPLATE_TYPE}/reference-data.md'))
+ref_data = load_md(os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai'))
+                   + f'/templates/{TEMPLATE_TYPE}/reference-data.md')
 proj_fields = project_data.get('fields', project_data)
 ref_fields = ref_data.get('fields', {})
 
@@ -550,25 +552,14 @@ else:
     print("No comp_writeups.md found — comp writeup sections will remain as template text")
     print("WARNING: Comp writeups still contain template project's sales — appraiser must rewrite")
 
-# --- Save modified XML back into docx ---
-xml_bytes = etree.tostring(tree, xml_declaration=True, encoding='UTF-8', standalone=True)
-# Fix XML declaration quotes (lxml uses single, Word expects double)
-xml_bytes = xml_bytes.replace(
-    b"<?xml version='1.0' encoding='UTF-8' standalone='yes'?>",
-    b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-)
-
-temp_dir = tempfile.mkdtemp()
-temp_docx = os.path.join(temp_dir, 'temp.docx')
-with zipfile.ZipFile(OUTPUT_PATH, 'r') as zin:
-    with zipfile.ZipFile(temp_docx, 'w', zipfile.ZIP_DEFLATED) as zout:
-        for item in zin.infolist():
-            if item.filename == 'word/document.xml':
-                zout.writestr(item, xml_bytes)
-            else:
-                zout.writestr(item, zin.read(item.filename))
-shutil.move(temp_docx, OUTPUT_PATH)
-shutil.rmtree(temp_dir, ignore_errors=True)
+# --- Save modified XML back into docx (sanitize + declaration fix + part
+# preservation all happen inside save_docx — NEVER hand-roll the zip write) ---
+if is_file_locked(OUTPUT_PATH):
+    raise SystemExit(
+        f"LOCKED: {OUTPUT_PATH} is open in Word. Close the document (and let "
+        f"OneDrive AutoSave settle) before rebuilding — writing now risks the "
+        f"user's AutoSave silently overwriting this draft.")
+save_docx(tree, OUTPUT_PATH, OUTPUT_PATH)
 
 # --- Enable track changes in settings.xml ---
 settings_ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -597,6 +588,10 @@ with zipfile.ZipFile(OUTPUT_PATH, 'r') as zin:
                 zout.writestr(item, zin.read(item.filename))
 shutil.move(temp_docx2, OUTPUT_PATH)
 shutil.rmtree(temp_dir2, ignore_errors=True)
+
+# --- Verify tracked changes exist ON DISK (not just in memory) ---
+ins_n, del_n = verify_tracking(OUTPUT_PATH, min_changes=1)
+print(f"Tracking verified on disk: {ins_n} insertions, {del_n} deletions")
 
 # --- Report review items ---
 review_fields = [k for k, v in proj_fields.items() if isinstance(v, str) and '***' in v]

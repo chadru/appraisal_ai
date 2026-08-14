@@ -22,7 +22,9 @@ Two tiers, auto-detected:
       index is a derived artifact (rebuild any time with capture_correction.py
       --sync).
 
-Your corrections are YOUR data: everything stays on your machine.
+Your corrections are YOUR data: stored locally, never uploaded by this tool.
+(Retrieved lessons do enter the model context during a session, like any file
+you ask Claude to read.)
 """
 import argparse
 import json
@@ -138,20 +140,52 @@ def index_all(rows):
         return 0
     n = 0
     for rec in rows:
-        if index_one(rec):
+        if rec.get('id') and index_one(rec):
             n += 1
     return n
+
+
+def sync_index(rows):
+    """Transactionally reconcile the index with the seed rows: upsert every
+    row with an id AND delete index entries whose row no longer exists in the
+    JSONL — deleting a confidential lesson must also delete its vector."""
+    if not HAS_ML:
+        return {'indexed': 0, 'pruned': 0,
+                'note': 'ML tier not installed — Tier 1 keyword retrieval '
+                        'reads the JSONL directly'}
+    col = _collection()
+    keep = {r['id'] for r in rows if r.get('id')}
+    existing = set(col.get(include=[])['ids'])
+    stale = sorted(existing - keep)
+    if stale:
+        col.delete(ids=stale)
+    skipped = sum(1 for r in rows if not r.get('id'))
+    out = {'indexed': index_all(rows), 'pruned': len(stale)}
+    if skipped:
+        out['skipped_no_id'] = skipped
+    return out
 
 
 def semantic_query(text, n=5, section=None, tags_any=None):
     if not HAS_ML:
         return keyword_query(text, n, section, tags_any)
+    rows = load_corrections()
     col = _collection()
     if col.count() == 0:
         return keyword_query(text, n, section, tags_any)
+    # STALENESS GUARD: if the index disagrees with the JSONL (rows added
+    # without indexing, or rows deleted without pruning), the JSONL is the
+    # source of truth — fall back to keyword retrieval and say so.
+    n_ids = sum(1 for r in rows if r.get('id'))
+    if col.count() != n_ids:
+        print(f'NOTE: vector index out of sync with corrections.jsonl '
+              f'({col.count()} indexed vs {n_ids} rows) — using keyword '
+              f'retrieval. Run: python scripts/capture_correction.py --sync',
+              file=sys.stderr)
+        return keyword_query(text, n, section, tags_any)
     emb = _embedder().encode([text]).tolist()
     res = col.query(query_embeddings=emb, n_results=min(n * 3, max(col.count(), 1)))
-    by_id = {r['id']: r for r in load_corrections()}
+    by_id = {r['id']: r for r in rows}
     hits = [by_id[i] for i in res['ids'][0] if i in by_id]
     return _filter(hits, section, tags_any)[:n]
 
@@ -182,8 +216,9 @@ def main():
         hits = query(args.text, args.n, args.section, args.tags_any)
         print(json.dumps(hits, indent=2, ensure_ascii=False))
     elif args.cmd == 'sync':
-        print(json.dumps({'indexed': index_all(load_corrections()),
-                          'tier': 'ml' if HAS_ML else 'keyword'}, indent=2))
+        out = sync_index(load_corrections())
+        out['tier'] = 'ml' if HAS_ML else 'keyword'
+        print(json.dumps(out, indent=2))
     elif args.cmd == 'stats':
         rows = load_corrections()
         print(json.dumps({'corrections': len(rows),

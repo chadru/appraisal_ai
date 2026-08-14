@@ -94,6 +94,32 @@ def test_keyword_retrieval_finds_relevant_lesson():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_concurrent_captures_write_one_row():
+    """Regression: N simultaneous captures of the same lesson must dedupe to
+    ONE row (previously an unlocked read/check/append wrote N copies)."""
+    import threading
+    tmp = _sandbox()
+    try:
+        errors = []
+
+        def worker():
+            try:
+                capture_correction.capture(dict(SAMPLE))
+            except Exception as e:  # noqa: BLE001
+                errors.append(e)
+
+        threads = [threading.Thread(target=worker) for _ in range(16)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert not errors, f'capture raised under concurrency: {errors[:3]}'
+        rows = capture_correction.load_seed()
+        assert len(rows) == 1, f'race produced {len(rows)} rows, expected 1'
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def test_sync_is_safe_without_ml_tier():
     tmp = _sandbox()
     try:

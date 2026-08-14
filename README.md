@@ -217,31 +217,13 @@ Each project uses this folder structure (Claude will create it for you):
 
 ---
 
-## Commands (CLI)
+## Commands
 
-### Step 1: Scan workfile → data.md
-
-```bash
-python scripts/scan_workfile.py "/path/to/2026-NNN Address"
-```
-
-### Step 2: Build narrative draft (tracked changes)
-
-```bash
-python scripts/build_draft.py "/path/to/2026-NNN Address" <pack-name>
-```
-
-Example:
-
-```bash
-python scripts/build_draft.py "/path/to/2026-NNN Address" condemnation-land
-```
-
-### Step 3: Build grid/schedule draft
-
-```bash
-python scripts/build_grid.py "/path/to/2026-NNN Address" <pack-name>
-```
+This is a Claude Code-driven tool — there are no standalone CLI entry points.
+Claude runs the pipeline by following the workflow specs in `commands/` and
+executing inline Python against `scripts/utils.py` (the only Python modules are
+`utils.py`, `capture_correction.py`, and `correction_memory.py`). You drive it
+with slash commands or plain language.
 
 ### Claude Code Slash Commands
 
@@ -257,9 +239,9 @@ When installed as a plugin, commands are namespaced under `appraisal-ai`:
 | `/appraisal-ai:verify-comps` | Verify every comp against assessor + deed records |
 | `/appraisal-ai:capture` | Capture a correction into your learning log |
 
-(Working from a cloned repo instead of the plugin, ask for these workflows in plain
-language — "draft the report", "build the grid" — and Claude follows the same specs
-in `commands/`.)
+(Working from a cloned repo instead of the plugin, the same commands are available
+without the namespace — `/run`, `/draft`, etc. via `.claude/commands/` wrappers — or
+just ask in plain language: "draft the report", "build the grid".)
 
 ---
 
@@ -352,9 +334,12 @@ The tool learns from every correction you make — locally, privately, on your m
   via `scripts/capture_correction.py`.
 - Before drafting, past lessons are retrieved (`scripts/correction_memory.py query`)
   and applied — so the mistake you corrected in March does not come back in August.
-- **Your corrections never leave your machine.** The `training/` directory is
-  gitignored; it is your private professional knowledge, and it compounds — the tool
-  gets measurably better for *you* with every project. Back that file up.
+- **Your corrections are stored locally, at rest.** The `training/` directory is
+  gitignored — this tool never uploads it anywhere. Be aware that when Claude
+  retrieves lessons during a session, that text enters the model context like any
+  file you ask Claude to read, subject to your Claude data settings. It is your
+  private professional knowledge, and it compounds — the tool gets measurably
+  better for *you* with every project. Back that file up.
 
 Two tiers, auto-detected:
 

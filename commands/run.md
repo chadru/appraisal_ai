@@ -79,6 +79,25 @@ After Phase 2, read `data.md` and collect ALL fields marked `*** UPDATE ***` or 
 
 Wait for the user to respond to each group. Update `data.md` with their answers before proceeding.
 
+## Phase 2.5 — Comp Verification (MANDATORY before build)
+
+Comps go into the grid and narrative in Phase 3, so they must be verified against
+public records FIRST. Follow `commands/verify-comps.md` for every comparable in
+`_workstate/comp_grid.md`:
+
+1. Pull the assessor card and recorded deed for each comp; cross-check
+   aggregator price, area, dates, and parties.
+2. Write `Comparables/_VERIFICATION.md` — the per-comp table of aggregator vs.
+   assessor vs. deed with discrepancies flagged.
+3. Update `_workstate/comp_grid.md` with verified values ONLY where a primary
+   source resolves a discrepancy; otherwise flag with `*** VERIFY ***`.
+4. Present flagged discrepancies and related-disposition/allocation indicators
+   to the user — comp selection and weighting are the appraiser's decisions.
+
+**Do not start Phase 3 without `Comparables/_VERIFICATION.md`.** If public-record
+sources are unavailable (no county access, offline), tell the user explicitly
+that comps are UNVERIFIED and get their go-ahead before building.
+
 ## Phase 3 — Build (3 steps: comp writer first, then draft + grid in parallel)
 
 ### Step 1: Comp Writer (runs first — draft builder depends on its output)
@@ -185,7 +204,15 @@ After all auto-fix iterations complete (or after user corrections + final rebuil
 3. Compare every data.md field value against the draft text
 4. Check for stale template values from reference-data.md still present
 5. Verify table integrity (comp summary row count, ALLOCATION/SUMMARY dollar values, TE removal)
-6. Report findings — do NOT silently rebuild again; just report what was found
+6. **Verify tracking integrity on disk:** run `verify_tracking(draft_path, min_changes=1)`
+   from `scripts/utils.py` on the final saved file — a "tracked" deliverable with zero
+   `w:ins`/`w:del` on disk is a build failure, not a warning
+7. **Visual QA:** render the draft to PDF (Word COM `ExportAsFixedFormat` on Windows, or
+   LibreOffice `soffice --headless --convert-to pdf`), convert key pages to images, and
+   visually inspect layout — string checks pass while pages are broken (bunched lines,
+   destroyed label/value alignment, orphan paragraphs). If no renderer is available,
+   tell the user visual QA was skipped and what to eyeball in Word
+8. Report findings — do NOT silently rebuild again; just report what was found
 
 This catches anything the QA agents or auto-fix loop missed: double-space artifacts, partial replacements, missed table updates, and template remnants.
 

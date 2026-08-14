@@ -1,8 +1,11 @@
 # training/ — Your Personal Learning Data
 
 This directory holds the tool's continuous-learning data — **yours, private,
-local**. Nothing here is part of the repository, and nothing here should ever
-be committed or shared (the `.gitignore` enforces this).
+stored locally**. Nothing here is part of the repository, and nothing here
+should ever be committed or shared (the `.gitignore` ignores the whole tree,
+this README excepted). The tool never uploads it; note that lessons retrieved
+during a session do enter the model context, like any file you ask Claude to
+read.
 
 | File | What it is |
 |---|---|

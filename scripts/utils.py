@@ -107,62 +107,160 @@ def make_tracked_insert(run_element):
     return ins_elem
 
 
+_LAYOUT_TAGS = (f'{W}tab', f'{W}br', f'{W}cr')
+
+
+def _paragraph_text_map(paragraph):
+    """Flat, document-ordered map of every direct-child run's <w:t> nodes.
+
+    Returns (full_text, entries) where entries is a list of
+    (run, t_node, start_offset, end_offset). Offsets index into full_text,
+    which matches get_paragraph_text() exactly (all <w:t> nodes of direct
+    <w:r> children — runs may contain several, e.g. text→tab→text).
+    """
+    entries = []
+    off = 0
+    for child in paragraph:
+        if child.tag != f'{W}r':
+            continue
+        for node in child:
+            if node.tag == f'{W}t' and node.text:
+                entries.append((child, node, off, off + len(node.text)))
+                off += len(node.text)
+    full = ''.join(e[1].text for e in entries)
+    return full, entries
+
+
+def _partial_run(source_run, rpr, pre_children, text):
+    """Build a <w:r> from cloned rPr, cloned children, and optional text."""
+    r = etree.Element(f'{W}r')
+    if rpr is not None:
+        r.append(copy.deepcopy(rpr))
+    for c in pre_children:
+        r.append(copy.deepcopy(c))
+    if text:
+        t = etree.SubElement(r, f'{W}t')
+        t.text = text
+        if text[0] == ' ' or text[-1] == ' ':
+            t.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+    return r
+
+
+def _tracked_replace_span(paragraph, entries, match_start, match_end,
+                          old_text, new_text):
+    """Core tracked replacement over a resolved [match_start, match_end) span.
+
+    Rebuilds only the matched text as <w:del>+<w:ins>, preserving every
+    non-text child (tabs, breaks) OUTSIDE the span in document order.
+    FAILS CLOSED (returns False, paragraph untouched) if the span itself
+    contains layout or unknown elements — flattening them would silently
+    destroy template alignment.
+    """
+    affected = [e for e in entries if e[3] > match_start and e[2] < match_end]
+    if not affected:
+        return False
+
+    first_run, first_node, first_start, _ = affected[0]
+    last_run, last_node, last_start, _ = affected[-1]
+
+    children = list(paragraph)
+    i0, i1 = children.index(first_run), children.index(last_run)
+    span_runs = [c for c in children[i0:i1 + 1] if c.tag == f'{W}r']
+
+    # FAIL CLOSED: scan every node between the first and last matched text
+    # node (document order). Tabs/breaks or anything unexpected inside the
+    # span means a text-only rebuild would destroy layout — refuse.
+    flat = [c for run in span_runs for c in run]
+    fi, li = flat.index(first_node), flat.index(last_node)
+    interior = [c for c in flat[fi + 1:li]
+                if c.tag not in (f'{W}t', f'{W}rPr')]
+    if interior:
+        print(f"WARNING: tracked replacement span for {old_text!r} crosses "
+              f"{len(interior)} tab/br/other element(s); refusing to flatten "
+              f"layout. Use tracked_replace_value() on the value side of the "
+              f"tab instead.")
+        return False
+
+    rpr_first = first_run.find(f'{W}rPr')
+    rpr_last = last_run.find(f'{W}rPr')
+
+    before_text = first_node.text[:match_start - first_start]
+    after_text = last_node.text[match_end - last_start:]
+
+    # kept-left: first run's children before the first matched node + partial text
+    pre_left = []
+    for c in first_run:
+        if c is first_node:
+            break
+        if c.tag != f'{W}rPr':
+            pre_left.append(c)
+    kept_left = _partial_run(first_run, rpr_first, pre_left, before_text)
+
+    # kept-right: partial text + last run's children after the last matched node
+    post_right = []
+    seen = False
+    for c in last_run:
+        if c is last_node:
+            seen = True
+            continue
+        if seen and c.tag != f'{W}rPr':
+            post_right.append(c)
+    kept_right = _partial_run(last_run, rpr_last, [], after_text)
+    for c in post_right:
+        kept_right.append(copy.deepcopy(c))
+
+    anchor = children.index(first_run)
+    for run in span_runs:
+        paragraph.remove(run)
+
+    pos = anchor
+    if any(c.tag != f'{W}rPr' for c in kept_left):
+        paragraph.insert(pos, kept_left)
+        pos += 1
+    paragraph.insert(pos, make_tracked_delete(make_run_with_rpr(old_text, rpr_first)))
+    pos += 1
+    paragraph.insert(pos, make_tracked_insert(make_run_with_rpr(new_text, rpr_first)))
+    pos += 1
+    if any(c.tag != f'{W}rPr' for c in kept_right):
+        paragraph.insert(pos, kept_right)
+
+    return True
+
+
 def tracked_replace_in_run(run, old_text, new_text, parent):
     """
     Replace `old_text` with `new_text` inside a single <w:r> element using
     tracked changes (w:del old, w:ins new).
 
-    `parent` is the paragraph (<w:p>) or other container holding the run.
+    Handles runs with multiple <w:t> nodes (e.g. text→tab→text) and keeps
+    every tab/break in document order. Fails closed (returns False) if the
+    match would cross a layout element.
+
+    `parent` is the paragraph (<w:p>) holding the run.
     Modifies the parent in-place. Returns True if a replacement was made.
     """
-    t_elem = run.find(f'{W}t')
-    if t_elem is None or t_elem.text is None:
+    _, entries = _paragraph_text_map(parent)
+    run_entries = [e for e in entries if e[0] is run]
+    if not run_entries:
         return False
 
-    if old_text not in t_elem.text:
+    # Prefer a match inside a single text node (never crosses a tab)
+    for _, node, start, _ in run_entries:
+        idx = node.text.find(old_text)
+        if idx != -1:
+            ms = start + idx
+            return _tracked_replace_span(parent, entries, ms,
+                                         ms + len(old_text), old_text, new_text)
+
+    # Fall back to a match across this run's own nodes; the span core
+    # fail-closes if it would cross a tab/break.
+    run_text = ''.join(e[1].text for e in run_entries)
+    idx = run_text.find(old_text)
+    if idx == -1:
         return False
-
-    rpr = run.find(f'{W}rPr')
-    full_text = t_elem.text
-    idx = full_text.index(old_text)
-    before = full_text[:idx]
-    after = full_text[idx + len(old_text):]
-
-    # LAYOUT PRESERVATION: if this run carries layout elements (<w:tab/>, <w:br/>),
-    # removing the run would silently destroy them and break label<TAB>value
-    # alignment. Keep the run in place (tabs and all), trim its text to `before`,
-    # and insert the tracked delete/insert AFTER it.
-    has_layout = any(c.tag in (f'{W}tab', f'{W}br') for c in run)
-    run_index = list(parent).index(run)
-
-    if has_layout:
-        t_elem.text = before  # may be '' — sanitizer strips empty <w:t/> later
-        insert_pos = run_index + 1
-    else:
-        parent.remove(run)
-        insert_pos = run_index
-        if before:
-            r_before = make_run_with_rpr(before, rpr)
-            parent.insert(insert_pos, r_before)
-            insert_pos += 1
-
-    # Tracked delete of old text
-    r_old = make_run_with_rpr(old_text, rpr)
-    del_elem = make_tracked_delete(r_old)
-    parent.insert(insert_pos, del_elem)
-    insert_pos += 1
-
-    # Tracked insert of new text
-    r_new = make_run_with_rpr(new_text, rpr)
-    ins_elem = make_tracked_insert(r_new)
-    parent.insert(insert_pos, ins_elem)
-    insert_pos += 1
-
-    if after:
-        r_after = make_run_with_rpr(after, rpr)
-        parent.insert(insert_pos, r_after)
-
-    return True
+    ms = run_entries[0][2] + idx
+    return _tracked_replace_span(parent, entries, ms, ms + len(old_text),
+                                 old_text, new_text)
 
 
 def get_paragraph_text(paragraph):
@@ -258,118 +356,22 @@ def merge_all_runs(tree):
 def tracked_replace_across_runs(paragraph, old_text, new_text):
     """
     Replace `old_text` with `new_text` across potentially multiple runs in a
-    paragraph, using tracked changes. Handles the case where Word splits text
-    across multiple <w:r> elements.
+    paragraph, using tracked changes. Handles Word splitting text across
+    multiple <w:r> elements AND runs containing multiple <w:t> nodes.
+
+    Layout elements (tabs/breaks) outside the matched span are preserved in
+    document order. If the match itself would cross a layout element, the
+    function FAILS CLOSED (returns False, paragraph unchanged) — use
+    tracked_replace_value() for 'Label:<tab>value' lines.
 
     Returns True if a replacement was made.
     """
-    full_text = get_paragraph_text(paragraph)
+    full_text, entries = _paragraph_text_map(paragraph)
     if old_text not in full_text:
         return False
-
-    # First try single-run replacement
-    runs = paragraph.findall(f'{W}r')
-    for run in runs:
-        if tracked_replace_in_run(run, old_text, new_text, paragraph):
-            return True
-
-    # Multi-run replacement: find which runs contain pieces of old_text
-    run_data = []  # [(run_element, text, start_offset_in_paragraph)]
-    offset = 0
-    for child in list(paragraph):
-        if child.tag == f'{W}r':
-            t_elem = child.find(f'{W}t')
-            text = t_elem.text if t_elem is not None and t_elem.text else ''
-            run_data.append((child, text, offset))
-            offset += len(text)
-        # Skip non-run elements (they don't contribute to text matching here)
-
-    match_start = full_text.index(old_text)
-    match_end = match_start + len(old_text)
-
-    # Find runs that overlap with the match
-    affected_runs = []
-    for run, text, start in run_data:
-        run_end = start + len(text)
-        if run_end > match_start and start < match_end:
-            affected_runs.append((run, text, start))
-
-    if not affected_runs:
-        return False
-
-    # Get formatting from first affected run
-    rpr = affected_runs[0][0].find(f'{W}rPr')
-
-    # Build the replacement
-    first_run = affected_runs[0]
-    insert_anchor = first_run[0]
-    anchor_index = list(paragraph).index(insert_anchor)
-
-    # LAYOUT PRESERVATION: hoist leading <w:tab/>/<w:br/> elements out of the
-    # first affected run so label<TAB>value alignment survives the replacement.
-    # (The dominant case: a value run that begins with the layout tab.)
-    _layout_tags = (f'{W}tab', f'{W}br')
-    preserved_layout = []
-    for child in list(first_run[0]):
-        if child.tag == f'{W}rPr':
-            continue
-        if child.tag in _layout_tags:
-            preserved_layout.append(child)
-        else:
-            break  # stop at first text-bearing child — only LEADING layout is safe
-    # Warn if layout elements exist deeper in the replaced span (they will be lost)
-    interior_layout = sum(
-        1 for run, _, _ in affected_runs for c in run
-        if c.tag in _layout_tags and c not in preserved_layout)
-    if interior_layout:
-        print(f"WARNING: tracked_replace_across_runs dropped {interior_layout} "
-              f"interior tab/br element(s) — for 'Label:<tab>value' lines use "
-              f"tracked_replace_value() instead of replacing across the tab.")
-
-    # Remove all affected runs
-    for run, _, _ in affected_runs:
-        paragraph.remove(run)
-
-    insert_pos = anchor_index
-
-    # Re-insert preserved leading layout elements in their own run
-    if preserved_layout:
-        layout_run = etree.Element(f'{W}r')
-        if rpr is not None:
-            layout_run.append(copy.deepcopy(rpr))
-        for el in preserved_layout:
-            layout_run.append(el)
-        paragraph.insert(insert_pos, layout_run)
-        insert_pos += 1
-
-    # Text before the match in the first affected run
-    first_run_text = first_run[1]
-    first_run_start = first_run[2]
-    before_text = first_run_text[:match_start - first_run_start]
-    if before_text:
-        paragraph.insert(insert_pos, make_run_with_rpr(before_text, rpr))
-        insert_pos += 1
-
-    # Tracked delete of old text
-    r_old = make_run_with_rpr(old_text, rpr)
-    paragraph.insert(insert_pos, make_tracked_delete(r_old))
-    insert_pos += 1
-
-    # Tracked insert of new text
-    r_new = make_run_with_rpr(new_text, rpr)
-    paragraph.insert(insert_pos, make_tracked_insert(r_new))
-    insert_pos += 1
-
-    # Text after the match in the last affected run
-    last_run = affected_runs[-1]
-    last_run_text = last_run[1]
-    last_run_start = last_run[2]
-    last_run_end = last_run_start + len(last_run_text)
-    after_text = last_run_text[match_end - last_run_start:] if match_end < last_run_end else ''
-    if after_text:
-        paragraph.insert(insert_pos, make_run_with_rpr(after_text, rpr))
-
-    return True
+    ms = full_text.index(old_text)
+    return _tracked_replace_span(paragraph, entries, ms, ms + len(old_text),
+                                 old_text, new_text)
 
 
 def tracked_delete_paragraph(paragraph, body):
@@ -1037,21 +1039,31 @@ def sanitize_docx_xml(tree):
             t.getparent().remove(t)
             fixes['empty_t'] += 1
 
+    # NOTE: <w:del/> / <w:ins/> inside <w:rPr> are paragraph-mark tracking
+    # markers (e.g. tracked_delete_paragraph's pPr/rPr/del) — empty BY DESIGN.
+    # Removing them makes accepting revisions leave an orphan empty paragraph
+    # instead of deleting it.
     for tag in ('del', 'ins'):
         for elem in list(root.iter(f'{W}{tag}')):
+            parent = elem.getparent()
+            if parent is not None and parent.tag == f'{W}rPr':
+                continue
             has_text = False
             for r in elem.findall(f'{W}r'):
                 if any(c.tag in _TEXT_TAGS for c in r):
                     has_text = True
                     break
             if not has_text:
-                elem.getparent().remove(elem)
+                parent.remove(elem)
                 fixes['empty_tc_runs'] += 1
 
     for tag in ('del', 'ins'):
         for elem in list(root.iter(f'{W}{tag}')):
+            parent = elem.getparent()
+            if parent is not None and parent.tag == f'{W}rPr':
+                continue
             if len(elem) == 0:
-                elem.getparent().remove(elem)
+                parent.remove(elem)
                 fixes['empty_wrappers'] += 1
 
     return fixes
@@ -1152,7 +1164,29 @@ def is_file_locked(path):
     if not os.path.exists(path):
         return False
     try:
-        with open(path, 'r+b'):
-            return False
+        f = open(path, 'r+b')
     except (IOError, OSError, PermissionError):
         return True
+    with f:
+        # Windows: Word/Excel hold a sharing lock — probe a byte-range lock.
+        # POSIX: open() always succeeds; probe an advisory flock instead
+        # (detects other processes that flock the file — best effort, since
+        # POSIX apps are not required to take advisory locks).
+        try:
+            import msvcrt
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                return True
+        except ImportError:
+            try:
+                import fcntl
+                try:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    return True
+            except ImportError:
+                pass
+    return False

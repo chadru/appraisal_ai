@@ -67,7 +67,8 @@ templates/**/reference-data.md
 *.swp
 *.swo
 
-# Personal learning data (YOUR corrections — private, never committed)
-training/corrections.jsonl
-training/*.jsonl
-training/index/
+# Personal learning data (YOUR corrections — private, never committed).
+# Ignore the ENTIRE tree (nested archives, backups, exports included);
+# only the explainer README ships with the repo.
+training/*
+!training/README.md
