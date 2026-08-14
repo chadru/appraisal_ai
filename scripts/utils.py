@@ -128,15 +128,23 @@ def tracked_replace_in_run(run, old_text, new_text, parent):
     before = full_text[:idx]
     after = full_text[idx + len(old_text):]
 
-    # Build replacement elements
+    # LAYOUT PRESERVATION: if this run carries layout elements (<w:tab/>, <w:br/>),
+    # removing the run would silently destroy them and break label<TAB>value
+    # alignment. Keep the run in place (tabs and all), trim its text to `before`,
+    # and insert the tracked delete/insert AFTER it.
+    has_layout = any(c.tag in (f'{W}tab', f'{W}br') for c in run)
     run_index = list(parent).index(run)
-    parent.remove(run)
 
-    insert_pos = run_index
-    if before:
-        r_before = make_run_with_rpr(before, rpr)
-        parent.insert(insert_pos, r_before)
-        insert_pos += 1
+    if has_layout:
+        t_elem.text = before  # may be '' — sanitizer strips empty <w:t/> later
+        insert_pos = run_index + 1
+    else:
+        parent.remove(run)
+        insert_pos = run_index
+        if before:
+            r_before = make_run_with_rpr(before, rpr)
+            parent.insert(insert_pos, r_before)
+            insert_pos += 1
 
     # Tracked delete of old text
     r_old = make_run_with_rpr(old_text, rpr)
@@ -297,11 +305,42 @@ def tracked_replace_across_runs(paragraph, old_text, new_text):
     insert_anchor = first_run[0]
     anchor_index = list(paragraph).index(insert_anchor)
 
+    # LAYOUT PRESERVATION: hoist leading <w:tab/>/<w:br/> elements out of the
+    # first affected run so label<TAB>value alignment survives the replacement.
+    # (The dominant case: a value run that begins with the layout tab.)
+    _layout_tags = (f'{W}tab', f'{W}br')
+    preserved_layout = []
+    for child in list(first_run[0]):
+        if child.tag == f'{W}rPr':
+            continue
+        if child.tag in _layout_tags:
+            preserved_layout.append(child)
+        else:
+            break  # stop at first text-bearing child — only LEADING layout is safe
+    # Warn if layout elements exist deeper in the replaced span (they will be lost)
+    interior_layout = sum(
+        1 for run, _, _ in affected_runs for c in run
+        if c.tag in _layout_tags and c not in preserved_layout)
+    if interior_layout:
+        print(f"WARNING: tracked_replace_across_runs dropped {interior_layout} "
+              f"interior tab/br element(s) — for 'Label:<tab>value' lines use "
+              f"tracked_replace_value() instead of replacing across the tab.")
+
     # Remove all affected runs
     for run, _, _ in affected_runs:
         paragraph.remove(run)
 
     insert_pos = anchor_index
+
+    # Re-insert preserved leading layout elements in their own run
+    if preserved_layout:
+        layout_run = etree.Element(f'{W}r')
+        if rpr is not None:
+            layout_run.append(copy.deepcopy(rpr))
+        for el in preserved_layout:
+            layout_run.append(el)
+        paragraph.insert(insert_pos, layout_run)
+        insert_pos += 1
 
     # Text before the match in the first affected run
     first_run_text = first_run[1]
@@ -945,3 +984,175 @@ def insert_paragraphs_after(body, anchor_para, new_paragraphs):
         anchor_para.addnext(para)
         anchor_para = para
     return len(new_paragraphs)
+
+
+# ── Label-safe replacement ───────────────────────────────────────────────────
+
+def tracked_replace_value(paragraph, label, new_value):
+    """
+    Replace ONLY the value portion of a 'Label:<tab>value' paragraph, as a
+    tracked change. Never touches the label or the tab, so template
+    label/value alignment is preserved.
+
+    This is the CORRECT function for template field lines (e.g.
+    'Zoning:<tab>PUD'). Replacing across the tab with
+    tracked_replace_across_runs() destroys the tab element and flattens
+    the layout.
+
+    Returns True if a replacement was made.
+    """
+    full = get_paragraph_text(paragraph)
+    if label not in full:
+        return False
+    value = full.split(label, 1)[1].strip()
+    if not value:
+        return False
+    return tracked_replace_across_runs(paragraph, value, new_value)
+
+
+# ── Word .docx sanitize and save ────────────────────────────────────────────
+
+# Tags that count as "text content" inside a <w:r> run.
+_TEXT_TAGS = {f'{W}{t}' for t in (
+    't', 'delText', 'tab', 'br', 'cr', 'noBreakHyphen', 'softHyphen', 'sym',
+)}
+
+
+def sanitize_docx_xml(tree):
+    """Clean up Word XML tree to prevent 'unreadable content' errors.
+
+    Fixes applied (in order):
+      1. Remove empty <w:t/> self-closing elements (no text content).
+      2. Remove <w:del>/<w:ins> whose runs have only rPr, no text content.
+      3. Remove <w:del>/<w:ins> that have no children at all.
+
+    Call this AFTER all tracked changes are written and BEFORE serializing.
+    Returns a dict with counts of fixes applied.
+    """
+    root = tree if isinstance(tree, etree._Element) else tree.getroot()
+    fixes = {'empty_t': 0, 'empty_tc_runs': 0, 'empty_wrappers': 0}
+
+    for t in list(root.iter(f'{W}t')):
+        if t.text is None and len(t) == 0:
+            t.getparent().remove(t)
+            fixes['empty_t'] += 1
+
+    for tag in ('del', 'ins'):
+        for elem in list(root.iter(f'{W}{tag}')):
+            has_text = False
+            for r in elem.findall(f'{W}r'):
+                if any(c.tag in _TEXT_TAGS for c in r):
+                    has_text = True
+                    break
+            if not has_text:
+                elem.getparent().remove(elem)
+                fixes['empty_tc_runs'] += 1
+
+    for tag in ('del', 'ins'):
+        for elem in list(root.iter(f'{W}{tag}')):
+            if len(elem) == 0:
+                elem.getparent().remove(elem)
+                fixes['empty_wrappers'] += 1
+
+    return fixes
+
+
+def save_docx(tree, template_path, output_path):
+    """Serialize a modified document.xml back into a .docx ZIP.
+
+    This is the ONLY correct way to save a .docx after modifying XML.
+    It applies sanitization, fixes the XML declaration, preserves \r\n
+    line endings, and copies all non-document.xml parts as raw bytes from
+    the template (never re-serializing settings.xml, etc.).
+    """
+    import zipfile
+
+    fixes = sanitize_docx_xml(tree)
+    total_fixes = sum(fixes.values())
+    if total_fixes:
+        parts = []
+        if fixes['empty_t']:
+            parts.append(f"{fixes['empty_t']} empty <w:t/>")
+        if fixes['empty_tc_runs']:
+            parts.append(f"{fixes['empty_tc_runs']} empty tracked changes")
+        if fixes['empty_wrappers']:
+            parts.append(f"{fixes['empty_wrappers']} empty wrappers")
+        print(f"Sanitized: removed {', '.join(parts)}")
+
+    root = tree if isinstance(tree, etree._Element) else tree.getroot()
+    if isinstance(tree, etree._ElementTree):
+        xml_bytes = etree.tostring(tree, xml_declaration=True,
+                                   encoding='UTF-8', standalone=True)
+    else:
+        xml_bytes = etree.tostring(root, xml_declaration=True,
+                                   encoding='UTF-8', standalone=True)
+
+    xml_bytes = xml_bytes.replace(
+        b"<?xml version='1.0' encoding='UTF-8' standalone='yes'?>",
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
+    xml_bytes = xml_bytes.replace(
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n',
+        1)
+
+    temp_dir = tempfile.mkdtemp()
+    temp_docx = os.path.join(temp_dir, 'output.docx')
+    try:
+        with zipfile.ZipFile(template_path, 'r') as zin:
+            with zipfile.ZipFile(temp_docx, 'w', zipfile.ZIP_DEFLATED) as zout:
+                for item in zin.infolist():
+                    if item.filename == 'word/document.xml':
+                        zout.writestr(item, xml_bytes)
+                    else:
+                        zout.writestr(item, zin.read(item.filename))
+        shutil.move(temp_docx, output_path)
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+    print(f"Saved: {output_path}")
+
+
+# ── Delivery-integrity guards ────────────────────────────────────────────────
+
+def verify_tracking(docx_path, min_changes=1):
+    """Verify that a saved 'tracked changes' deliverable ACTUALLY contains
+    tracked changes on disk. Call after EVERY save of a tracked draft.
+
+    Why: multi-pass editing, sanitizer interaction, or an AutoSave overwrite
+    (OneDrive/SharePoint!) can silently strip w:ins/w:del from the file while
+    every in-memory check passes. A 'tracked' deliverable with zero tracked
+    changes is a build failure — the reviewer cannot see what changed.
+
+    Returns (ins_count, del_count). Raises AssertionError below min_changes.
+    """
+    import zipfile
+    root = etree.fromstring(
+        zipfile.ZipFile(docx_path).read('word/document.xml'))
+    ins_n = sum(1 for _ in root.iter(f'{W}ins'))
+    del_n = sum(1 for _ in root.iter(f'{W}del'))
+    if ins_n + del_n < min_changes:
+        raise AssertionError(
+            f"TRACKING INTEGRITY FAILURE: {docx_path} contains only "
+            f"{ins_n} insertions / {del_n} deletions (expected >= "
+            f"{min_changes}). The tracked changes were lost — do NOT "
+            f"deliver this file.")
+    return ins_n, del_n
+
+
+def is_file_locked(path):
+    """True if the file is open in another program (e.g. Word/Excel).
+
+    Check BEFORE writing to any deliverable. If the user has the file open:
+      1. your write may fail, or worse,
+      2. on OneDrive/SharePoint, the user's AutoSave can silently overwrite
+         your saved version moments later, destroying your changes.
+    Never write to a locked file — stage the output elsewhere and ask the
+    user to close the document first.
+    """
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path, 'r+b'):
+            return False
+    except (IOError, OSError, PermissionError):
+        return True

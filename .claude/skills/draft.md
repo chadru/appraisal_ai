@@ -641,6 +641,11 @@ Tell the user:
 - **Hyperlinks**: Also check and replace text inside `<w:hyperlink>` runs — they're nested and get missed by `tracked_replace_across_runs`
 - **Run all Python through** `~/appraisal_ai/venv/bin/python`
 - **Never use "N/A" as a field value** — empty fields should be empty strings so the build skips them
+- **Never replace across a label tab.** Template field lines are `Label:<w:tab/>value`. A replacement whose old-text spans the tab destroys the tab element and flattens the label/value column layout (and bleeds the label's formatting across the line). Replace the VALUE only — use `tracked_replace_value(paragraph, 'Label:', new_value)` for field lines. The replace helpers preserve leading tabs and warn if an interior tab would be dropped, but the correct pattern is to never span one.
+- **Save ONLY via `save_docx()`** — it sanitizes tracked-change XML, fixes the declaration, and preserves all non-document parts byte-for-byte.
+- **Verify tracking on disk after EVERY save**: `verify_tracking(output_path)` re-opens the saved file and asserts `w:ins`/`w:del` actually exist. Multi-pass editing, sanitizer interaction, or an AutoSave overwrite can silently strip every tracked change while all in-memory checks pass. A "tracked" deliverable with zero revisions is a build failure.
+- **Check `is_file_locked(path)` before writing any deliverable.** If the user has the file open in Word: (1) your write may fail, and (2) on OneDrive/SharePoint the user's AutoSave can overwrite your saved version moments later, silently destroying it. Stage the output elsewhere and ask the user to close the document first.
+- **Visual QA before delivery**: string checks cannot see layout damage. Export a final-view PDF (Word COM on Windows, or LibreOffice `soffice --headless --convert-to pdf` cross-platform), rasterize key pages (`pdftoppm -png`), and LOOK at them — the summary/description label columns, one comp writeup, and the conclusion page at minimum.
 
 ## Known Replacement Edge Cases
 

@@ -86,10 +86,16 @@ Given a project folder and a selected template pack, the tool will:
 
 1) **Scan workfile → `data.md`**
 2) **Review/edit `data.md`** (fill `*** UPDATE ***` fields, confirm `*** VERIFY ***` fields)
-3) **Build narrative draft (`.docx`)** with tracked changes
-4) **Build grid/schedule draft (`.xlsx`)** from the template pack
+3) **Verify comparables against public records** (`/verify-comps` — assessor card + recorded deed
+   for every comp; aggregator data is wrong more often than you think)
+4) **Build narrative draft (`.docx`)** with tracked changes
+5) **Build grid/schedule draft (`.xlsx`)** from the template pack
 
 Outputs are written to the project's `Narrative/` folder by default.
+
+Every tracked-changes save is verified on disk (`verify_tracking`) and deliverables are
+never written while open in Word (`is_file_locked`) — see `.claude/skills/draft.md` Critical
+Rules for the safety model.
 
 ---
 
@@ -295,34 +301,16 @@ Additional recommended practices:
 
 ## License
 
-This software is provided under a **limited use license**.
+**PolyForm Small Business License 1.0.0** — see [LICENSE](LICENSE).
 
-- **Permitted:** Personal and internal use within your own appraisal firm or practice. You may use this tool to produce appraisal reports for your own clients.
-- **Not permitted without written authorization:** Reselling, sublicensing, redistributing, repackaging, or offering this tool (or any derivative of it) as a commercial product or service to third parties.
-- **Not permitted:** Removing or altering license or attribution notices.
+Plain English:
 
-If you are interested in a commercial license, integration, or white-label arrangement, contact the author.
+- **Individual appraisers and small firms** (fewer than 100 people AND under $1M USD
+  annual revenue, inflation-adjusted) may use, modify, and share this tool freely —
+  including in their own commercial appraisal practice.
+- **Larger commercial entities** are not licensed under these terms. For commercial
+  licensing, contact the author.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. THE AUTHORS ARE NOT LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM USE OF THIS SOFTWARE.
-
----
-
-## Repository Layout
-
-```
-appraisal_ai/
-├── scripts/
-│   ├── scan_workfile.py         # Workfile scanner → data.md
-│   ├── build_draft.py           # Template + data → tracked-changes .docx
-│   ├── build_grid.py            # Grid template + data → updated .xlsx
-│   └── utils.py                 # Markdown helpers, replacement utilities, etc.
-├── templates/
-│   ├── <pack-name>/
-│   │   ├── narrative.docx       # Master template (local, not in git)
-│   │   ├── grid.xlsx            # Master grid (optional; local, not in git)
-│   │   ├── reference-data.md     # Replaceable values
-│   │   └── rules.md              # Optional pack rules
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
+This is a "source-available" license, not an OSI-approved open-source license — the
+trade-off is deliberate: the tool stays free for the appraisers it was built for,
+without granting rights to larger commercial operations.
