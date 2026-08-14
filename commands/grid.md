@@ -21,7 +21,7 @@ Copies the master grid template, then reads `data.md` and `_workstate/comp_grid.
 - Read `<project-path>/_workstate/comp_grid.md` using `load_md()` (if it exists; if not, only fill subject column)
 
 ### 2. Copy template to Narrative/
-- Template source: `~/appraisal_ai/templates/<template-type>/grid.xlsx`
+- Template source: `${CLAUDE_PLUGIN_ROOT}/templates/<template-type>/grid.xlsx`
 - Create `<project-path>/Narrative/` if it doesn't exist
 - Output filename: `{file_number} {address} LAND GRID DRAFT.xlsx` (use `file_number` and `address` from data.md)
 - Copy template to output path using `shutil.copy2()`

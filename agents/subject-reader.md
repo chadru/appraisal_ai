@@ -15,7 +15,7 @@ Read all documents in a project's `Subject/` folder and produce a combined text 
    - **Word files (.docx)**: Extract text via Bash:
      ```bash
      ~/appraisal_ai/venv/bin/python -c "
-     import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+     import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
      from utils import extract_docx_text
      print(extract_docx_text('<filepath>'))
      "
@@ -23,7 +23,7 @@ Read all documents in a project's `Subject/` folder and produce a combined text 
    - **Excel files (.xlsx)**: Extract text via Bash:
      ```bash
      ~/appraisal_ai/venv/bin/python -c "
-     import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+     import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
      from utils import extract_xlsx_text
      print(extract_xlsx_text('<filepath>'))
      "
@@ -42,7 +42,7 @@ Write the combined text to `<project_path>/_workstate/subject_text.md`
 **Step 1: Split the PDF into chunks:**
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import split_pdf
 chunks, chunk_dir = split_pdf('<filepath>', pages_per_chunk=3)
 for c in chunks:
@@ -56,7 +56,7 @@ print('CHUNK_DIR=' + chunk_dir)
 **Step 3: Clean up** the chunk files:
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import cleanup_pdf_chunks
 cleanup_pdf_chunks('<chunk_dir>')
 "

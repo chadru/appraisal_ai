@@ -12,8 +12,8 @@ Read all documents in a project's `Comparables/` folder and produce both raw tex
 2. For each file, read it using the appropriate method:
    - **PDF files (.pdf)**: **ALWAYS split first, then read chunks** (see PDF Handling below)
    - **Image files (.jpg, .jpeg, .png, .tif, .tiff)**: Use the Read tool directly
-   - **Word files (.docx)**: Extract via Bash using `extract_docx_text()` from `~/appraisal_ai/scripts/utils.py`
-   - **Excel files (.xlsx)**: Extract via Bash using `extract_xlsx_text()` from `~/appraisal_ai/scripts/utils.py`
+   - **Word files (.docx)**: Extract via Bash using `extract_docx_text()` from `${CLAUDE_PLUGIN_ROOT}/scripts/utils.py`
+   - **Excel files (.xlsx)**: Extract via Bash using `extract_xlsx_text()` from `${CLAUDE_PLUGIN_ROOT}/scripts/utils.py`
    - **Text files (.txt, .csv)**: Use the Read tool directly
 3. Skip temporary files (filenames starting with `~$`)
 4. Write raw text to `_workstate/comp_text.md` with `## Filename` headers
@@ -23,14 +23,14 @@ Read all documents in a project's `Comparables/` folder and produce both raw tex
 ```bash
 # For .docx files:
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import extract_docx_text
 print(extract_docx_text('<filepath>'))
 "
 
 # For .xlsx files:
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import extract_xlsx_text
 print(extract_xlsx_text('<filepath>'))
 "
@@ -68,7 +68,7 @@ comps:
 **Step 1: Split the PDF into chunks:**
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import split_pdf
 chunks, chunk_dir = split_pdf('<filepath>', pages_per_chunk=3)
 for c in chunks:
@@ -82,7 +82,7 @@ print('CHUNK_DIR=' + chunk_dir)
 **Step 3: Clean up** the chunk files:
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import cleanup_pdf_chunks
 cleanup_pdf_chunks('<chunk_dir>')
 "

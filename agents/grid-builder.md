@@ -9,10 +9,10 @@ Build an updated adjustment grid .xlsx by copying the template and filling cells
 
 ## Process
 
-Follow the full instructions in `.claude/skills/grid.md`. Summary:
+Follow the full instructions in `commands/grid.md`. Summary:
 
 1. Load `data.md` and `_workstate/comp_grid.md` (if it exists) from the project folder
-2. Copy the template grid from `~/appraisal_ai/templates/<template-type>/grid.xlsx` to `<project_path>/Narrative/`
+2. Copy the template grid from `${CLAUDE_PLUGIN_ROOT}/templates/<template-type>/grid.xlsx` to `<project_path>/Narrative/`
 3. **MANDATORY: Inspect template structure BEFORE writing** — list sheet names, open the correct sheet BY NAME (never `wb.active`), dump existing values in rows you plan to write
 4. Fill Subject column (B) with data from `data.md`
 5. Fill Sale 1-5 columns (C-G) with data from `comp_grid.md`

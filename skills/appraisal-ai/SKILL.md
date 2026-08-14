@@ -15,23 +15,29 @@ Generates **Word narrative drafts with tracked changes** and **Excel adjustment 
 
 ## Prerequisites
 
-This skill requires the `appraisal_ai` repo installed locally:
+This skill ships as part of the `appraisal-ai` plugin (or a local clone of the
+`appraisal_ai` repo). The plugin root contains:
 
 ```
-~/appraisal_ai/
+<plugin root>/
 ├── scripts/utils.py          — core utilities
 ├── templates/<pack-name>/    — template packs (narrative.docx, grid.xlsx, reference-data.md)
-├── .claude/agents/           — agent specs for the pipeline
-├── .claude/skills/           — slash command definitions
+├── agents/                   — agent specs for the pipeline
+├── commands/                 — slash command definitions
 ├── CLAUDE.md                 — full rules, workflow, and lessons learned
 └── requirements.txt          — Python dependencies
 ```
 
-Set up the virtual environment (one time):
+**Path convention used throughout these instructions:** `${CLAUDE_PLUGIN_ROOT}`
+is set automatically when installed as a plugin. When working from a cloned
+repo instead, substitute the repo root (e.g. `~/appraisal_ai`).
+
+Set up the virtual environment (one time — it lives *outside* the plugin
+directory so plugin updates never wipe it):
 
 ```bash
 python3 -m venv ~/appraisal_ai/venv
-~/appraisal_ai/venv/bin/pip install -r ~/appraisal_ai/requirements.txt
+~/appraisal_ai/venv/bin/pip install -r ${CLAUDE_PLUGIN_ROOT}/requirements.txt
 ```
 
 Always run scripts with `~/appraisal_ai/venv/bin/python`.
@@ -120,6 +126,6 @@ Three rules prevent Word "unreadable content" errors:
 
 ## Agent and Skill Specs
 
-Detailed agent instructions: `.claude/agents/*.md`
-Slash command definitions: `.claude/skills/*.md`
+Detailed agent instructions: `agents/*.md`
+Slash command definitions: `commands/*.md`
 Full rules, workflow, and lessons learned: `CLAUDE.md`

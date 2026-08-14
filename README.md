@@ -6,6 +6,42 @@ Designed for appraisers who want to replace the manual copy-paste-and-edit workf
 
 ---
 
+## Install as a Claude Code Plugin (Easiest)
+
+The whole toolkit installs with two commands inside Claude Code:
+
+```
+/plugin marketplace add chadru/appraisal_ai
+/plugin install appraisal-ai@appraisal-ai
+```
+
+That gives you the drafting pipeline, all agents, and the slash commands under the
+`appraisal-ai` namespace — `/appraisal-ai:run`, `/appraisal-ai:draft`,
+`/appraisal-ai:grid`, `/appraisal-ai:scan`, `/appraisal-ai:review`,
+`/appraisal-ai:verify-comps`, `/appraisal-ai:capture`.
+
+One piece of one-time setup remains — the Python environment (it lives outside the
+plugin folder so plugin updates never touch it). Just ask Claude:
+
+```
+Set up the appraisal-ai plugin's Python environment for me.
+```
+
+or run it yourself:
+
+```bash
+python3 -m venv ~/appraisal_ai/venv
+~/appraisal_ai/venv/bin/pip install -r "${CLAUDE_PLUGIN_ROOT}/requirements.txt"
+```
+
+Then start a new project by telling Claude: *"I'm an appraiser — help me set up a new
+appraisal project."*
+
+Prefer a manual checkout instead? Follow the steps below — everything works the same
+from a cloned repo.
+
+---
+
 ## Setup (Step by Step — No Tech Experience Needed)
 
 You don't need to know programming. You just need Claude Code installed and a terminal open. Follow these steps exactly.
@@ -94,7 +130,7 @@ Given a project folder and a selected template pack, the tool will:
 Outputs are written to the project's `Narrative/` folder by default.
 
 Every tracked-changes save is verified on disk (`verify_tracking`) and deliverables are
-never written while open in Word (`is_file_locked`) — see `.claude/skills/draft.md` Critical
+never written while open in Word (`is_file_locked`) — see `commands/draft.md` Critical
 Rules for the safety model.
 
 ---
@@ -207,15 +243,23 @@ python scripts/build_draft.py "/path/to/2026-NNN Address" condemnation-land
 python scripts/build_grid.py "/path/to/2026-NNN Address" <pack-name>
 ```
 
-### Claude Code Slash Commands (Optional)
+### Claude Code Slash Commands
 
-If using Claude Code, the tool can include slash commands:
+When installed as a plugin, commands are namespaced under `appraisal-ai`:
 
 | Command | Description |
 |---------|-------------|
-| `/scan <path>` | Extract data from workfile folder → `data.md` |
-| `/draft <path> <pack>` | Build tracked-changes narrative `.docx` |
-| `/grid <path> <pack>` | Build updated grid/schedule `.xlsx` |
+| `/appraisal-ai:run` | Full pipeline: read → extract → build → review |
+| `/appraisal-ai:scan` | Extract data from workfile folder → `data.md` |
+| `/appraisal-ai:draft` | Build tracked-changes narrative `.docx` |
+| `/appraisal-ai:grid` | Build updated grid/schedule `.xlsx` |
+| `/appraisal-ai:review` | QA + USPAP review of outputs |
+| `/appraisal-ai:verify-comps` | Verify every comp against assessor + deed records |
+| `/appraisal-ai:capture` | Capture a correction into your learning log |
+
+(Working from a cloned repo instead of the plugin, ask for these workflows in plain
+language — "draft the report", "build the grid" — and Claude follows the same specs
+in `commands/`.)
 
 ---
 
@@ -319,7 +363,7 @@ Two tiers, auto-detected:
 | 1 (default) | nothing extra | keyword scoring over the JSONL — very effective under a few hundred lessons |
 | 2 (optional) | `pip install -r requirements-ml.txt` (~2 GB with PyTorch) | semantic vector search (chromadb + sentence-transformers), same data |
 
-See `.claude/skills/capture.md` for the capture protocol and `training/README.md` for details.
+See `commands/capture.md` for the capture protocol and `training/README.md` for details.
 
 ---
 

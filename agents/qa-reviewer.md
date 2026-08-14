@@ -14,7 +14,7 @@ Cross-check the draft narrative and grid against source documents and data.md to
 2. Read the draft narrative text:
    ```bash
    ~/appraisal_ai/venv/bin/python -c "
-   import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+   import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
    from utils import extract_docx_text
    import glob
    files = glob.glob('<project_path>/Narrative/*DRAFT.docx')
@@ -27,7 +27,7 @@ Cross-check the draft narrative and grid against source documents and data.md to
 3. Read the grid text:
    ```bash
    ~/appraisal_ai/venv/bin/python -c "
-   import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+   import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
    from utils import extract_xlsx_text
    import glob
    files = glob.glob('<project_path>/Narrative/*DRAFT.xlsx')
@@ -84,7 +84,7 @@ Write to `<project_path>/_workstate/qa_fixes.md` using `save_md()` from `scripts
 
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import save_md
 data = {
     'auto_fixes': [...],

@@ -1,0 +1,15 @@
+{
+  "name": "appraisal-ai",
+  "owner": {
+    "name": "Chad Ruby",
+    "url": "https://github.com/chadru"
+  },
+  "plugins": [
+    {
+      "name": "appraisal-ai",
+      "source": "./",
+      "description": "Automated appraisal report drafting: Word narratives with tracked changes and Excel adjustment grids, comp verification, and local continuous learning.",
+      "category": "productivity"
+    }
+  ]
+}

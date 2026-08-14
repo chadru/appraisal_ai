@@ -176,4 +176,4 @@ Used to update dollar values in the ALLOCATION OF JUST COMPENSATION and SUMMARY 
 - **Table cell safety:** Never leave a `<w:tc>` without at least one `<w:p>`. When clearing cells, use `set_cell_text(cell, '')` — it preserves structure.
 - **Formatting preservation:** Use `clone_format_from` in `add_table_row` when possible to match existing table styling (borders, shading, fonts).
 - **Run through venv:** All Python executed via `~/appraisal_ai/venv/bin/python`.
-- **Import path:** Always `sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))` before importing from utils (ensure `os` is imported).
+- **Import path:** Always `sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')` before importing from utils (ensure `os` is imported).

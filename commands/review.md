@@ -30,12 +30,12 @@ If `_workstate/subject_text.md` doesn't exist, warn the user that QA cross-check
 Launch using the Task tool (2 Task calls in one message):
 
 **QA Reviewer:**
-- Agent spec: `.claude/agents/qa-reviewer.md`
-- Prompt: `"Review the outputs in <project-path>/Narrative/ against <project-path>/data.md and <project-path>/_workstate/subject_text.md (if it exists). Write QA report to <project-path>/_workstate/qa_review.md and fixes file to <project-path>/_workstate/qa_fixes.md. See .claude/agents/qa-reviewer.md for full instructions."`
+- Agent spec: `agents/qa-reviewer.md`
+- Prompt: `"Review the outputs in <project-path>/Narrative/ against <project-path>/data.md and <project-path>/_workstate/subject_text.md (if it exists). Write QA report to <project-path>/_workstate/qa_review.md and fixes file to <project-path>/_workstate/qa_fixes.md. See agents/qa-reviewer.md for full instructions."`
 
 **USPAP Reviewer:**
-- Agent spec: `.claude/agents/uspap-reviewer.md`
-- Prompt: `"Review the narrative draft in <project-path>/Narrative/ for USPAP compliance. Write review to <project-path>/_workstate/uspap_review.md. See .claude/agents/uspap-reviewer.md for full instructions."`
+- Agent spec: `agents/uspap-reviewer.md`
+- Prompt: `"Review the narrative draft in <project-path>/Narrative/ for USPAP compliance. Write review to <project-path>/_workstate/uspap_review.md. See agents/uspap-reviewer.md for full instructions."`
 
 Wait for both to complete.
 
@@ -58,8 +58,8 @@ If `auto_fixes` is non-empty AND `iteration < 2`:
 3. Write updated `data.md` via `save_md()`
 4. Log what was fixed (keep a running list across iterations)
 5. Rebuild draft and grid:
-   - Draft: Follow `.claude/skills/draft.md` instructions — copy template, apply tracked-change replacements using inline Python and utils.py
-   - Grid: Follow `.claude/skills/grid.md` instructions — copy template, open with openpyxl, fill cells from data.md and _workstate/comp_grid.md, save
+   - Draft: Follow `commands/draft.md` instructions — copy template, apply tracked-change replacements using inline Python and utils.py
+   - Grid: Follow `commands/grid.md` instructions — copy template, open with openpyxl, fill cells from data.md and _workstate/comp_grid.md, save
 6. Re-run both review agents in parallel (same prompts as Initial Review above)
 7. Increment `iteration`, go back to Step 1
 
@@ -90,8 +90,8 @@ Omit any section that has zero items. Do NOT show USPAP items that passed.
 If the user provides corrections:
 1. Update `data.md` with their answers via `save_md()`
 2. Run one final rebuild (no further review loop):
-   - Draft: Follow `.claude/skills/draft.md` instructions — copy template, apply tracked-change replacements using inline Python and utils.py
-   - Grid: Follow `.claude/skills/grid.md` instructions — copy template, open with openpyxl, fill cells from data.md and _workstate/comp_grid.md, save
+   - Draft: Follow `commands/draft.md` instructions — copy template, apply tracked-change replacements using inline Python and utils.py
+   - Grid: Follow `commands/grid.md` instructions — copy template, open with openpyxl, fill cells from data.md and _workstate/comp_grid.md, save
 3. Tell the user the updated draft is ready
 4. **CPM TRIGGER:** Update `.claude/CPM_SNAPSHOT.md` — record what the user corrected, any new lessons, updated project status. Keep it concise and don't include client-specific data (the snapshot is in git).
 
@@ -104,7 +104,7 @@ After all auto-fix iterations and user corrections are done, perform one final e
 1. **Extract the final draft text:**
    ```python
    ~/appraisal_ai/venv/bin/python -c "
-   import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+   import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
    from utils import extract_docx_text
    text = extract_docx_text('<path-to-DRAFT.docx>')
    print(text)

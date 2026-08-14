@@ -9,7 +9,7 @@ Build an updated narrative .docx with tracked changes by reading the template an
 
 ## Process
 
-Follow the full instructions in `.claude/skills/draft.md`. For table operations (comp summary table, TE row removal, allocation/summary tables), refer to `.claude/skills/tables.md` for recipes and utility function usage. Summary:
+Follow the full instructions in `commands/draft.md`. For table operations (comp summary table, TE row removal, allocation/summary tables), refer to `commands/tables.md` for recipes and utility function usage. Summary:
 
 1. Load `data.md` and `reference-data.md` from the template folder
 2. Copy the template `narrative.docx` to `<project_path>/Narrative/`

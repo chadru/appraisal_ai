@@ -29,19 +29,19 @@ Reads all documents in a project folder using Claude agents (no external scripts
 Launch all three agents simultaneously using the Task tool (3 Task calls in one message):
 
 1. **Subject Reader** — reads all files in `Subject/`, writes `_workstate/subject_text.md`
-   - Agent spec: `.claude/agents/subject-reader.md`
+   - Agent spec: `agents/subject-reader.md`
    - Use `subagent_type: "general-purpose"`
-   - Prompt: `"Read all documents in <project-path>/Subject/ and write combined text to <project-path>/_workstate/subject_text.md. See .claude/agents/subject-reader.md for full instructions. Use the Read tool for PDFs and images. For .docx files use: ~/appraisal_ai/venv/bin/python -c \"import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts')); from utils import extract_docx_text; print(extract_docx_text('<filepath>'))\" via Bash. For .xlsx use extract_xlsx_text() similarly. Skip files starting with ~$. Write all text to _workstate/subject_text.md with ## Filename headers."`
+   - Prompt: `"Read all documents in <project-path>/Subject/ and write combined text to <project-path>/_workstate/subject_text.md. See agents/subject-reader.md for full instructions. Use the Read tool for PDFs and images. For .docx files use: ~/appraisal_ai/venv/bin/python -c \"import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts'); from utils import extract_docx_text; print(extract_docx_text('<filepath>'))\" via Bash. For .xlsx use extract_xlsx_text() similarly. Skip files starting with ~$. Write all text to _workstate/subject_text.md with ## Filename headers."`
 
 2. **Comp Reader** — reads all files in `Comparables/`, writes `_workstate/comp_text.md` + `_workstate/comp_data.md`
-   - Agent spec: `.claude/agents/comp-reader.md`
+   - Agent spec: `agents/comp-reader.md`
    - Use `subagent_type: "general-purpose"`
-   - Prompt: `"Read all documents in <project-path>/Comparables/ and write raw text to <project-path>/_workstate/comp_text.md and structured comp records to <project-path>/_workstate/comp_data.md. See .claude/agents/comp-reader.md for full instructions. Use the Read tool for PDFs and images. For .docx/.xlsx use extract_docx_text/extract_xlsx_text from ~/appraisal_ai/scripts/utils.py via Bash. Extract comp records with: address, sale_price, sale_date, grantor, grantee, land_sf, price_psf. Mark unknowns as *** UPDATE ***."`
+   - Prompt: `"Read all documents in <project-path>/Comparables/ and write raw text to <project-path>/_workstate/comp_text.md and structured comp records to <project-path>/_workstate/comp_data.md. See agents/comp-reader.md for full instructions. Use the Read tool for PDFs and images. For .docx/.xlsx use extract_docx_text/extract_xlsx_text from ${CLAUDE_PLUGIN_ROOT}/scripts/utils.py via Bash. Extract comp records with: address, sale_price, sale_date, grantor, grantee, land_sf, price_psf. Mark unknowns as *** UPDATE ***."`
 
 3. **Exhibit Reader** — reads all files in `Exhibits/`, writes `_workstate/exhibit_descriptions.md`
-   - Agent spec: `.claude/agents/exhibit-reader.md`
+   - Agent spec: `agents/exhibit-reader.md`
    - Use `subagent_type: "general-purpose"`
-   - Prompt: `"Read all visual documents in <project-path>/Exhibits/ using the Read tool and write detailed descriptions to <project-path>/_workstate/exhibit_descriptions.md. See .claude/agents/exhibit-reader.md for full instructions. Describe what each image/PDF shows: document type, key information (flood zones, boundaries, dimensions), visible text. Skip files starting with ~$."`
+   - Prompt: `"Read all visual documents in <project-path>/Exhibits/ using the Read tool and write detailed descriptions to <project-path>/_workstate/exhibit_descriptions.md. See agents/exhibit-reader.md for full instructions. Describe what each image/PDF shows: document type, key information (flood zones, boundaries, dimensions), visible text. Skip files starting with ~$."`
 
 Wait for all three to complete. Tell the user: "Phase 1 complete — all documents read."
 
@@ -52,14 +52,14 @@ If `Exhibits/` or `Comparables/` doesn't exist, skip that agent and continue.
 Launch both agents simultaneously:
 
 1. **Field Extractor** — reads Phase 1 outputs + reference-data.md, writes `data.md`
-   - Agent spec: `.claude/agents/field-extractor.md`
+   - Agent spec: `agents/field-extractor.md`
    - Use `subagent_type: "general-purpose"`
-   - Prompt: `"Extract all structured fields from <project-path>/_workstate/subject_text.md and <project-path>/_workstate/exhibit_descriptions.md using ~/appraisal_ai/templates/<template-type>/reference-data.md as the field list. Write data.md to <project-path>/data.md using save_md() from ~/appraisal_ai/scripts/utils.py. See .claude/agents/field-extractor.md for full instructions. Never guess dollar amounts or SF. Use *** UPDATE *** for unknowns and *** VERIFY *** for low confidence."`
+   - Prompt: `"Extract all structured fields from <project-path>/_workstate/subject_text.md and <project-path>/_workstate/exhibit_descriptions.md using ${CLAUDE_PLUGIN_ROOT}/templates/<template-type>/reference-data.md as the field list. Write data.md to <project-path>/data.md using save_md() from ${CLAUDE_PLUGIN_ROOT}/scripts/utils.py. See agents/field-extractor.md for full instructions. Never guess dollar amounts or SF. Use *** UPDATE *** for unknowns and *** VERIFY *** for low confidence."`
 
 2. **Comp Grid Agent** — reads comp data, enriches for grid
-   - Agent spec: `.claude/agents/comp-grid-agent.md`
+   - Agent spec: `agents/comp-grid-agent.md`
    - Use `subagent_type: "general-purpose"`
-   - Prompt: `"Enrich comp data from <project-path>/_workstate/comp_data.md using <project-path>/_workstate/comp_text.md. Ensure all grid-relevant fields populated. Write to <project-path>/_workstate/comp_grid.md. See .claude/agents/comp-grid-agent.md for full instructions."`
+   - Prompt: `"Enrich comp data from <project-path>/_workstate/comp_data.md using <project-path>/_workstate/comp_text.md. Ensure all grid-relevant fields populated. Write to <project-path>/_workstate/comp_grid.md. See agents/comp-grid-agent.md for full instructions."`
 
 Wait for both to complete.
 

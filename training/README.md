@@ -12,7 +12,7 @@ be committed or shared (the `.gitignore` enforces this).
 ## How the loop works
 
 1. **Capture** — when a correction happens during a session, it is recorded via
-   `scripts/capture_correction.py` (see `.claude/skills/capture.md`).
+   `scripts/capture_correction.py` (see `commands/capture.md`).
 2. **Retrieve** — before drafting/editing, past lessons are queried via
    `scripts/correction_memory.py query --text "..."` and applied.
 3. **Compound** — every project makes the next one better. Your accumulated

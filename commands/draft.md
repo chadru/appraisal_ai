@@ -20,7 +20,7 @@ No build script — Claude reads the template structure, builds replacements, an
 
 ### 1. Verify inputs
 - Confirm `<project-folder-path>/data.md` exists (if not, tell user to run `/scan` first)
-- Confirm template type is valid and files exist at `~/appraisal_ai/templates/<template-type>/`
+- Confirm template type is valid and files exist at `${CLAUDE_PLUGIN_ROOT}/templates/<template-type>/`
 - Required template files: `reference-data.md` and `narrative.docx`
 - If `narrative.docx` is not in the repo template folder, look in `<project-folder-path>/Template/` for a `.docx` file with "narrative" in the name, falling back to the first `.docx` found
 
@@ -28,11 +28,11 @@ No build script — Claude reads the template structure, builds replacements, an
 Run inline Python:
 ```python
 import sys, os
-sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import load_md
 
 project_data = load_md('<project-path>/data.md')
-ref_data = load_md(os.path.expanduser('~/appraisal_ai/templates/<template-type>/reference-data.md'))
+ref_data = load_md(os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/templates/<template-type>/reference-data.md')
 print("Project data loaded:", len(project_data), "keys")
 print("Reference data loaded:", len(ref_data.get('fields', {})), "fields")
 ```
@@ -51,7 +51,7 @@ Run a single inline Python script that does everything. Use `~/appraisal_ai/venv
 import os, re, sys, shutil, zipfile, tempfile, copy
 from lxml import etree
 
-sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import (
     W, load_md, reset_change_id, get_paragraph_text,
     tracked_replace_across_runs, merge_all_runs,
@@ -70,7 +70,7 @@ TC_TAG = f'{W}tc'
 
 # --- Load data ---
 project_data = load_md(os.path.join(PROJECT_PATH, 'data.md'))
-ref_data = load_md(os.path.expanduser(f'~/appraisal_ai/templates/{TEMPLATE_TYPE}/reference-data.md'))
+ref_data = load_md(os.path.expanduser(f'${CLAUDE_PLUGIN_ROOT}/templates/{TEMPLATE_TYPE}/reference-data.md'))
 proj_fields = project_data.get('fields', project_data)
 ref_fields = ref_data.get('fields', {})
 
@@ -253,7 +253,7 @@ if not has_te and template_has_te:
     ]
 
     # Step 1: Remove entire table rows containing "Temporary Easement"
-    # Uses table helpers — see "Remove TE Table Rows" recipe in .claude/skills/tables.md
+    # Uses table helpers — see "Remove TE Table Rows" recipe in commands/tables.md
     for tbl in root.iter(f'{W}tbl'):
         te_deleted += remove_rows_by_text(tbl, 'Temporary Easement')
         te_deleted += remove_rows_by_text(tbl, 'temporary easement')
@@ -379,7 +379,7 @@ if os.path.exists(comp_grid_path):
             psf_median = round(_stats.median(psf_values))
 
             # Find and rebuild the "Comparable Sales After Adjustments" table
-            # Uses table helpers — see "Update Comp Summary Table" recipe in .claude/skills/tables.md
+            # Uses table helpers — see "Update Comp Summary Table" recipe in commands/tables.md
             tbl = find_table_by_text(root, 'Comparable Sales After Adjustments')
             if tbl is not None:
                 rows = get_table_rows(tbl)
@@ -632,7 +632,7 @@ Tell the user:
 - **`has_te` is at the top level of data.md**, not under `fields:`. Always read it as `project_data.get('has_te', proj_fields.get('has_te', True))`.
 - **`remove_sections` from both sources**: Merge `ref_fields['remove_sections']` and `proj_fields['remove_sections']` — templates and projects can both specify sections to remove. (These are loaded from reference-data.md and data.md respectively.)
 - **Safe paragraph removal**: When removing a paragraph whose parent is `<w:tc>` (table cell), replace with empty `<w:p>` — never leave a cell empty or Word will corrupt
-- **TE table rows**: Use `remove_rows_by_text()` to remove entire table rows containing "Temporary Easement". Also remove TE calculation paragraphs (containing the TE dollar value and "SF x"). See `.claude/skills/tables.md`.
+- **TE table rows**: Use `remove_rows_by_text()` to remove entire table rows containing "Temporary Easement". Also remove TE calculation paragraphs (containing the TE dollar value and "SF x"). See `commands/tables.md`.
 - **Table format cloning**: When rebuilding tables (comp summary), save a `copy.deepcopy()` of an existing data row BEFORE removing rows, then pass it as `clone_format_from` when adding new rows. This preserves cell widths, fonts, alignment, and borders.
 - **XML declaration fix**: After `etree.tostring()`, always replace single-quote XML declaration with double-quote version
 - **Context-aware replacements**: Fields with `_context` companion keys in reference-data.md are replaced by finding the specific table row containing the context label, not by global find-replace. This prevents duplicate old-value collisions. See "Known Replacement Edge Cases" section.
@@ -695,5 +695,5 @@ Some narrative sections describe template-specific details (e.g., "1453 Example 
 - Template-specific sections listed in `remove_sections` are also hard-removed
 - Fields with `*** UPDATE ***` or `*** REVIEW ***` in data.md are flagged in output
 - Output goes to `<project-folder>/Narrative/` as `{file_number} {address} Narrative DRAFT.docx`
-- **Comp adjusted PSF summary table**: If `_workstate/comp_grid.md` exists, the script calculates adjusted PSFs and rebuilds the comp summary table using helpers from `scripts/utils.py`. See the "Update Comp Summary Table" recipe in `.claude/skills/tables.md` for details. Comps with `*** UPDATE ***` prices are skipped. These are preliminary values based on default adjustments — the user may refine after finalizing the grid in Excel.
-- **Table operations**: All table manipulation (find, read, modify, add/remove rows) uses helper functions from `scripts/utils.py`. See `.claude/skills/tables.md` for the full API and appraisal-specific recipes.
+- **Comp adjusted PSF summary table**: If `_workstate/comp_grid.md` exists, the script calculates adjusted PSFs and rebuilds the comp summary table using helpers from `scripts/utils.py`. See the "Update Comp Summary Table" recipe in `commands/tables.md` for details. Comps with `*** UPDATE ***` prices are skipped. These are preliminary values based on default adjustments — the user may refine after finalizing the grid in Excel.
+- **Table operations**: All table manipulation (find, read, modify, add/remove rows) uses helper functions from `scripts/utils.py`. See `commands/tables.md` for the full API and appraisal-specific recipes.

@@ -40,7 +40,7 @@ Format:
 Before reading any PDF, check its file size with `ls -lh`. If over ~10 MB or if the Read tool errors out, split it first:
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import split_pdf
 chunks, chunk_dir = split_pdf('<filepath>')
 for c in chunks:
@@ -51,7 +51,7 @@ print('CHUNK_DIR=' + chunk_dir)
 Read each chunk separately with the Read tool, then clean up:
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import cleanup_pdf_chunks
 cleanup_pdf_chunks('<chunk_dir>')
 "

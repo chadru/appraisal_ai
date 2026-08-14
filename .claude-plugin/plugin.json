@@ -1,0 +1,13 @@
+{
+  "name": "appraisal-ai",
+  "version": "1.0.0",
+  "description": "Appraisal report drafting pipeline: Word narrative drafts with tracked changes and Excel adjustment grids built from project workfiles, plus comp verification and a private continuous-learning loop.",
+  "author": {
+    "name": "Chad Ruby",
+    "url": "https://github.com/chadru"
+  },
+  "homepage": "https://github.com/chadru/appraisal_ai",
+  "repository": "https://github.com/chadru/appraisal_ai",
+  "license": "PolyForm-Small-Business-1.0.0",
+  "keywords": ["appraisal", "real-estate", "word", "tracked-changes", "excel"]
+}

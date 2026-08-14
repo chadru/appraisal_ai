@@ -11,7 +11,7 @@ Check the draft narrative against USPAP (Uniform Standards of Professional Appra
 1. Read the draft narrative text:
    ```bash
    ~/appraisal_ai/venv/bin/python -c "
-   import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+   import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
    from utils import extract_docx_text
    import glob
    files = glob.glob('<project_path>/Narrative/*DRAFT.docx')

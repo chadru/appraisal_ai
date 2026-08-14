@@ -54,7 +54,7 @@ Generate structured comparable sale writeups for the narrative report. Reads com
 
 ```bash
 ~/appraisal_ai/venv/bin/python -c "
-import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
 from utils import save_md
 data = {
     'writeups': [

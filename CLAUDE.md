@@ -1,5 +1,19 @@
 # Claude Code Instructions for This Repo
 
+## Path Convention
+
+These instructions run in two install modes:
+
+- **Plugin mode** (installed via `/plugin install appraisal-ai@appraisal-ai`):
+  `${CLAUDE_PLUGIN_ROOT}` is set by Claude Code and points at the plugin
+  directory containing `scripts/`, `templates/`, `agents/`, and `commands/`.
+- **Cloned-repo mode:** `${CLAUDE_PLUGIN_ROOT}` is not set — substitute the repo
+  root (conventionally `~/appraisal_ai`). In inline Python this is already
+  handled: `os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai'))`.
+
+The virtual environment always lives at `~/appraisal_ai/venv` in both modes —
+outside the managed plugin directory, so plugin updates never wipe it.
+
 ## On Every Session Start
 
 When a session begins:
@@ -80,7 +94,7 @@ Create the venv and install packages:
 
 ```bash
 python3 -m venv ~/appraisal_ai/venv
-~/appraisal_ai/venv/bin/pip install -r ~/appraisal_ai/requirements.txt
+~/appraisal_ai/venv/bin/pip install -r ${CLAUDE_PLUGIN_ROOT}/requirements.txt
 ```
 
 If the user is on **Windows (not WSL)** and using PowerShell:
@@ -92,7 +106,7 @@ python -m venv ~\appraisal_ai\venv
 **Running scripts:** Always use the venv's Python interpreter directly. Shell state doesn't persist between commands in Claude Code, so `source activate` won't stick. Use the full path:
 
 ```bash
-~/appraisal_ai/venv/bin/python -c "import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts')); ..."
+~/appraisal_ai/venv/bin/python -c "import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts'); ..."
 ```
 
 Tell the user:
@@ -145,7 +159,7 @@ Some PDFs are too large for the Read tool to handle in one pass. Use this fallba
 2. **If the file is over ~10 MB, or if the Read tool errors out**, split it first:
    ```bash
    ~/appraisal_ai/venv/bin/python -c "
-   import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+   import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
    from utils import split_pdf
    chunks, chunk_dir = split_pdf('/path/to/file.pdf')
    for c in chunks:
@@ -159,7 +173,7 @@ Some PDFs are too large for the Read tool to handle in one pass. Use this fallba
 4. **Clean up** the temporary chunk files when done:
    ```bash
    ~/appraisal_ai/venv/bin/python -c "
-   import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+   import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
    from utils import cleanup_pdf_chunks
    cleanup_pdf_chunks('/path/to/_pdf_chunks_filename')
    "
@@ -234,7 +248,7 @@ This is the last gate. The orchestrator (you) does this directly — not an agen
 
 ### Agent specs
 
-All agent instructions live in `.claude/agents/`. All skill instructions live in `.claude/skills/`. Agents read these files for their detailed instructions. The orchestrator does not need to repeat the instructions — just pass the project path and template type, and reference the spec file.
+All agent instructions live in `agents/`. All skill instructions live in `commands/`. Agents read these files for their detailed instructions. The orchestrator does not need to repeat the instructions — just pass the project path and template type, and reference the spec file.
 
 ## General Rules
 
@@ -383,7 +397,7 @@ Running log of mistakes and the rules they produced. Read this on every session 
 ## Continuous Learning — Capture Every Session
 
 **MANDATORY:** capture corrections to `training/corrections.jsonl` as they happen — do not wait
-for session end. See `.claude/skills/capture.md` for the full protocol.
+for session end. See `commands/capture.md` for the full protocol.
 
 - User corrects a fact, number, or methodology → capture immediately via
   `python scripts/capture_correction.py --stdin` (**never raw-append to the JSONL** — the script
@@ -399,4 +413,4 @@ for session end. See `.claude/skills/capture.md` for the full protocol.
 
 ### 2026-08 — Aggregator comp data wrong on 5 of 8 comps
 **What happened:** One verification pass against county records found: a claimed sale with no public record (wrong parcel; buyer never took title), a phantom same-parcel "flip" that never occurred, a deed price $24,302 different from the aggregator's, a 7,600 SF building sale mis-filed inside a LAND export, and land-area errors up to 4x between an Excel export and the PDF detail sheets.
-**Rule added:** New `/verify-comps` skill: every comp gets a three-part file (aggregator sheet + assessor card + recorded deed) before it enters a grid. Price is confirmed from the deed's documentary fee (CO: fee ÷ 0.0001). Same-day sequential deeds from one seller to same-suite buyers = one disposition event, not independent comps. Assessor tax classification is not zoning — verify zoning with the governing jurisdiction's own GIS. (.claude/skills/verify-comps.md)
+**Rule added:** New `/verify-comps` skill: every comp gets a three-part file (aggregator sheet + assessor card + recorded deed) before it enters a grid. Price is confirmed from the deed's documentary fee (CO: fee ÷ 0.0001). Same-day sequential deeds from one seller to same-suite buyers = one disposition event, not independent comps. Assessor tax classification is not zoning — verify zoning with the governing jurisdiction's own GIS. (commands/verify-comps.md)

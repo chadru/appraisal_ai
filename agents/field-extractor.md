@@ -11,7 +11,7 @@ Extract all structured appraisal fields from Phase 1 output files and produce `d
 
 1. Read the reference field list from the template:
    ```
-   ~/appraisal_ai/templates/<template_type>/reference-data.md
+   ${CLAUDE_PLUGIN_ROOT}/templates/<template_type>/reference-data.md
    ```
    This tells you every field that needs a value.
 
@@ -33,7 +33,7 @@ Extract all structured appraisal fields from Phase 1 output files and produce `d
 4. Write the complete `data.md` to the project folder using the save_md utility:
    ```bash
    ~/appraisal_ai/venv/bin/python -c "
-   import sys, os; sys.path.insert(0, os.path.expanduser('~/appraisal_ai/scripts'))
+   import sys, os; sys.path.insert(0, os.environ.get('CLAUDE_PLUGIN_ROOT', os.path.expanduser('~/appraisal_ai')) + '/scripts')
    from utils import save_md
    data = {
      'template_type': '<template_type>',

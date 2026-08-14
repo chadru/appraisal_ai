@@ -20,7 +20,7 @@ Runs the complete appraisal workflow in 5 phases using parallel Claude agents. R
 2. Verify `<project-folder-path>` exists
 3. Verify it has `Subject/`, `Comparables/`, and `Exhibits/` subfolders (support numbered-prefix variants like `1. Subject/`)
 4. Verify `<template-type>` is valid (`land-only` or `improved`)
-5. Verify template files exist at `~/appraisal_ai/templates/<template-type>/`
+5. Verify template files exist at `${CLAUDE_PLUGIN_ROOT}/templates/<template-type>/`
 6. Create `<project-folder-path>/_workstate/` directory if it doesn't exist
 7. Verify venv exists at `~/appraisal_ai/venv/bin/python`
 
@@ -31,16 +31,16 @@ If any validation fails, stop and tell the user what's wrong.
 Launch all three agents simultaneously using the Task tool (3 Task calls in one message):
 
 1. **Subject Reader** — reads all files in `Subject/`, writes `_workstate/subject_text.md`
-   - Agent spec: `.claude/agents/subject-reader.md`
-   - Prompt: `"Read all documents in <project-path>/Subject/ and write combined text to <project-path>/_workstate/subject_text.md. See .claude/agents/subject-reader.md for full instructions."`
+   - Agent spec: `agents/subject-reader.md`
+   - Prompt: `"Read all documents in <project-path>/Subject/ and write combined text to <project-path>/_workstate/subject_text.md. See agents/subject-reader.md for full instructions."`
 
 2. **Comp Reader** — reads all files in `Comparables/`, writes `_workstate/comp_text.md` + `_workstate/comp_data.md`
-   - Agent spec: `.claude/agents/comp-reader.md`
-   - Prompt: `"Read all documents in <project-path>/Comparables/ and write to <project-path>/_workstate/comp_text.md and <project-path>/_workstate/comp_data.md. See .claude/agents/comp-reader.md for full instructions."`
+   - Agent spec: `agents/comp-reader.md`
+   - Prompt: `"Read all documents in <project-path>/Comparables/ and write to <project-path>/_workstate/comp_text.md and <project-path>/_workstate/comp_data.md. See agents/comp-reader.md for full instructions."`
 
 3. **Exhibit Reader** — reads all files in `Exhibits/`, writes `_workstate/exhibit_descriptions.md`
-   - Agent spec: `.claude/agents/exhibit-reader.md`
-   - Prompt: `"Read all documents in <project-path>/Exhibits/ and write descriptions to <project-path>/_workstate/exhibit_descriptions.md. See .claude/agents/exhibit-reader.md for full instructions."`
+   - Agent spec: `agents/exhibit-reader.md`
+   - Prompt: `"Read all documents in <project-path>/Exhibits/ and write descriptions to <project-path>/_workstate/exhibit_descriptions.md. See agents/exhibit-reader.md for full instructions."`
 
 Wait for all three to complete. Verify `_workstate/subject_text.md` exists.
 
@@ -51,12 +51,12 @@ Tell the user: "Phase 1 complete — all documents read."
 Launch both agents simultaneously:
 
 1. **Field Extractor** — reads Phase 1 outputs + reference-data.md, writes `data.md`
-   - Agent spec: `.claude/agents/field-extractor.md`
-   - Prompt: `"Extract all structured fields from <project-path>/_workstate/subject_text.md and <project-path>/_workstate/exhibit_descriptions.md using ~/appraisal_ai/templates/<template-type>/reference-data.md as the field list. Write data.md to <project-path>/data.md. See .claude/agents/field-extractor.md for full instructions."`
+   - Agent spec: `agents/field-extractor.md`
+   - Prompt: `"Extract all structured fields from <project-path>/_workstate/subject_text.md and <project-path>/_workstate/exhibit_descriptions.md using ${CLAUDE_PLUGIN_ROOT}/templates/<template-type>/reference-data.md as the field list. Write data.md to <project-path>/data.md. See agents/field-extractor.md for full instructions."`
 
 2. **Comp Grid Agent** — reads comp data, enriches for grid
-   - Agent spec: `.claude/agents/comp-grid-agent.md`
-   - Prompt: `"Enrich comp data from <project-path>/_workstate/comp_data.md using <project-path>/_workstate/comp_text.md and <project-path>/data.md. Write to <project-path>/_workstate/comp_grid.md. See .claude/agents/comp-grid-agent.md for full instructions."`
+   - Agent spec: `agents/comp-grid-agent.md`
+   - Prompt: `"Enrich comp data from <project-path>/_workstate/comp_data.md using <project-path>/_workstate/comp_text.md and <project-path>/data.md. Write to <project-path>/_workstate/comp_grid.md. See agents/comp-grid-agent.md for full instructions."`
 
 Wait for both to complete.
 
@@ -86,8 +86,8 @@ Wait for the user to respond to each group. Update `data.md` with their answers 
 Launch the Comp Writer agent:
 
 1. **Comp Writer** — generates structured comp writeups from source documents
-   - Agent spec: `.claude/agents/comp-writer.md`
-   - Prompt: `"Generate comp writeups for '<project-path>'. Read comp data from <project-path>/_workstate/comp_grid.md and source text from <project-path>/_workstate/comp_text.md. Write structured writeups to <project-path>/_workstate/comp_writeups.md. See .claude/agents/comp-writer.md for full instructions."`
+   - Agent spec: `agents/comp-writer.md`
+   - Prompt: `"Generate comp writeups for '<project-path>'. Read comp data from <project-path>/_workstate/comp_grid.md and source text from <project-path>/_workstate/comp_text.md. Write structured writeups to <project-path>/_workstate/comp_writeups.md. See agents/comp-writer.md for full instructions."`
 
 Wait for completion. Verify `_workstate/comp_writeups.md` exists.
 
@@ -96,12 +96,12 @@ Wait for completion. Verify `_workstate/comp_writeups.md` exists.
 Launch both agents simultaneously:
 
 1. **Draft Builder** — builds the narrative docx directly using lxml and utility functions
-   - Agent spec: `.claude/agents/draft-builder.md`
-   - Prompt: `"Build the narrative draft for '<project-path>' using template type '<template-type>'. Follow the instructions in .claude/skills/draft.md to copy the template, load data.md and reference-data.md, and apply tracked-change replacements directly using inline Python and utility functions from scripts/utils.py. See .claude/agents/draft-builder.md for full instructions."`
+   - Agent spec: `agents/draft-builder.md`
+   - Prompt: `"Build the narrative draft for '<project-path>' using template type '<template-type>'. Follow the instructions in commands/draft.md to copy the template, load data.md and reference-data.md, and apply tracked-change replacements directly using inline Python and utility functions from scripts/utils.py. See agents/draft-builder.md for full instructions."`
 
 2. **Grid Builder** — fills the adjustment grid directly using openpyxl
-   - Agent spec: `.claude/agents/grid-builder.md`
-   - Prompt: `"Build the adjustment grid for '<project-path>' using template type '<template-type>'. Follow the instructions in .claude/skills/grid.md to copy the template, open it with openpyxl, and fill cells from data.md and _workstate/comp_grid.md. See .claude/agents/grid-builder.md for full instructions."`
+   - Agent spec: `agents/grid-builder.md`
+   - Prompt: `"Build the adjustment grid for '<project-path>' using template type '<template-type>'. Follow the instructions in commands/grid.md to copy the template, open it with openpyxl, and fill cells from data.md and _workstate/comp_grid.md. See agents/grid-builder.md for full instructions."`
 
 Wait for both to complete. Verify output files exist in `Narrative/`.
 
@@ -112,12 +112,12 @@ Tell the user: "Phase 3 complete — comp writeups generated, draft and grid bui
 Launch both agents simultaneously:
 
 1. **QA Reviewer** — cross-checks draft + grid against source docs and data.md
-   - Agent spec: `.claude/agents/qa-reviewer.md`
-   - Prompt: `"Review the outputs in <project-path>/Narrative/ against <project-path>/data.md and <project-path>/_workstate/subject_text.md. Write QA report to <project-path>/_workstate/qa_review.md. See .claude/agents/qa-reviewer.md for full instructions."`
+   - Agent spec: `agents/qa-reviewer.md`
+   - Prompt: `"Review the outputs in <project-path>/Narrative/ against <project-path>/data.md and <project-path>/_workstate/subject_text.md. Write QA report to <project-path>/_workstate/qa_review.md. See agents/qa-reviewer.md for full instructions."`
 
 2. **USPAP Reviewer** — checks narrative for USPAP compliance
-   - Agent spec: `.claude/agents/uspap-reviewer.md`
-   - Prompt: `"Review the narrative draft in <project-path>/Narrative/ for USPAP compliance. Write review to <project-path>/_workstate/uspap_review.md. See .claude/agents/uspap-reviewer.md for full instructions."`
+   - Agent spec: `agents/uspap-reviewer.md`
+   - Prompt: `"Review the narrative draft in <project-path>/Narrative/ for USPAP compliance. Write review to <project-path>/_workstate/uspap_review.md. See agents/uspap-reviewer.md for full instructions."`
 
 Wait for both to complete.
 
@@ -178,7 +178,7 @@ If the user provides corrections:
 
 ## Phase 5 — Final Verification (data vs. draft deep comparison)
 
-After all auto-fix iterations complete (or after user corrections + final rebuild), run one final extraction and comparison. This is the last gate before handing the draft to the user. Follow the "Final Verification" instructions in `.claude/skills/review.md`:
+After all auto-fix iterations complete (or after user corrections + final rebuild), run one final extraction and comparison. This is the last gate before handing the draft to the user. Follow the "Final Verification" instructions in `commands/review.md`:
 
 1. Extract the final draft text using `extract_docx_text()`
 2. Load data.md (and comp_grid.md if it exists)
