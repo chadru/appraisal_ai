@@ -380,6 +380,23 @@ Running log of mistakes and the rules they produced. Read this on every session 
 **What happened:** After multiple edit passes, the delivered "tracked" document contained ZERO `w:ins`/`w:del` — everything had been silently accepted through a combination of resolve/merge steps and sanitizer cleanup. Separately, a correctly saved tracked file was later overwritten by the user's open Word session via OneDrive AutoSave.
 **Rule added:** After EVERY save of a tracked deliverable, run `verify_tracking(path)` against the file ON DISK — zero tracked changes in a tracked deliverable is a build failure. Check `is_file_locked(path)` before writing; never write to a document the user has open. When tracked-change XML becomes unreliable, the robust recovery is: finish a CLEAN draft, then generate redlines with Word's own Compare (Windows COM: `CompareDocuments`), which produces native revisions including formatting changes. (draft.md Critical Rules; utils.py)
 
+## Continuous Learning — Capture Every Session
+
+**MANDATORY:** capture corrections to `training/corrections.jsonl` as they happen — do not wait
+for session end. See `.claude/skills/capture.md` for the full protocol.
+
+- User corrects a fact, number, or methodology → capture immediately via
+  `python scripts/capture_correction.py --stdin` (**never raw-append to the JSONL** — the script
+  dedupes and keeps the optional vector index in sync)
+- Before drafting/editing any substantive section, retrieve past lessons:
+  `python scripts/correction_memory.py query --text "<what you're about to do>" --n 5`
+  and apply the relevant ones
+- At session end: capture anything missed, then `python scripts/capture_correction.py --sync`
+- Do NOT capture client-confidential specifics — generalize the lesson
+- Do NOT capture appraiser judgments (adjustments, value conclusions, comp selection) — those are
+  professional opinions, not corrections
+- `training/` is the user's private data: gitignored, local-only, never shared
+
 ### 2026-08 — Aggregator comp data wrong on 5 of 8 comps
 **What happened:** One verification pass against county records found: a claimed sale with no public record (wrong parcel; buyer never took title), a phantom same-parcel "flip" that never occurred, a deed price $24,302 different from the aggregator's, a 7,600 SF building sale mis-filed inside a LAND export, and land-area errors up to 4x between an Excel export and the PDF detail sheets.
 **Rule added:** New `/verify-comps` skill: every comp gets a three-part file (aggregator sheet + assessor card + recorded deed) before it enters a grid. Price is confirmed from the deed's documentary fee (CO: fee ÷ 0.0001). Same-day sequential deeds from one seller to same-suite buyers = one disposition event, not independent comps. Assessor tax classification is not zoning — verify zoning with the governing jurisdiction's own GIS. (.claude/skills/verify-comps.md)

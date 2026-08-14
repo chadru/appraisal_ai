@@ -66,3 +66,8 @@ templates/**/reference-data.md
 .idea/
 *.swp
 *.swo
+
+# Personal learning data (YOUR corrections — private, never committed)
+training/corrections.jsonl
+training/*.jsonl
+training/index/

@@ -299,6 +299,42 @@ Additional recommended practices:
 
 ---
 
+## Continuous Learning (Your Personal Training Data)
+
+The tool learns from every correction you make — locally, privately, on your machine.
+
+- When you correct something during a session (a wrong number, a source error, an
+  "always do it this way" instruction), it is captured to `training/corrections.jsonl`
+  via `scripts/capture_correction.py`.
+- Before drafting, past lessons are retrieved (`scripts/correction_memory.py query`)
+  and applied — so the mistake you corrected in March does not come back in August.
+- **Your corrections never leave your machine.** The `training/` directory is
+  gitignored; it is your private professional knowledge, and it compounds — the tool
+  gets measurably better for *you* with every project. Back that file up.
+
+Two tiers, auto-detected:
+
+| Tier | Install | Retrieval |
+|---|---|---|
+| 1 (default) | nothing extra | keyword scoring over the JSONL — very effective under a few hundred lessons |
+| 2 (optional) | `pip install -r requirements-ml.txt` (~2 GB with PyTorch) | semantic vector search (chromadb + sentence-transformers), same data |
+
+See `.claude/skills/capture.md` for the capture protocol and `training/README.md` for details.
+
+---
+
+## Testing
+
+Run the smoke tests (tracked-change integrity, tab/layout safety, save round-trip,
+learning-loop capture/retrieve):
+
+```bash
+python tests/test_utils.py
+python tests/test_learning.py
+```
+
+---
+
 ## License
 
 **PolyForm Small Business License 1.0.0** — see [LICENSE](LICENSE).

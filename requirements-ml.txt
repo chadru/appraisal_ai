@@ -1,0 +1,10 @@
+# OPTIONAL Tier-2 learning dependencies (semantic retrieval over your
+# corrections log). The tool works fully without these — Tier 1 keyword
+# retrieval needs nothing beyond requirements.txt.
+#
+#   pip install -r requirements-ml.txt
+#   python scripts/capture_correction.py --sync
+#
+# Note: sentence-transformers pulls PyTorch (~2 GB).
+chromadb>=0.5.0
+sentence-transformers>=3.0.0
