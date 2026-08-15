@@ -325,6 +325,38 @@ Additional recommended practices:
 
 ---
 
+## Keeping Confidential Documents Out (the `PII/` folder)
+
+Appraisal workfiles mix public-record material with confidential engagement
+documents. The public-record part — assessor cards, deeds, CoStar/MLS sheets,
+owner names, addresses — is what the tool needs, and it stays fully usable.
+
+For everything you don't want the assistant to see, make a folder named
+**`PII`** and put those documents in it:
+
+```
+2026-001 123 Main St/
+├── PII/            ← order form, lender instructions, borrower info
+├── Subject/
+├── Comparables/
+├── Exhibits/
+└── Narrative/
+```
+
+`hooks/pii_guard.py` runs before every tool call and refuses any that would
+look inside a `PII` folder — including a recursive search of the whole project,
+which would otherwise read those files without ever naming the folder. The name
+match is case-insensitive and ignores numbering, so `PII`, `pii`, `5. PII`, and
+`_PII` all work. A file named `pii.pdf` and a folder named `PIIX` are not
+affected, and your documents can discuss the term freely.
+
+Nested folders work too, so `Subject/PII/` is protected the same way.
+
+**Only folder placement protects a document.** A confidential file left in
+`Subject/` is treated as ordinary workfile material.
+
+---
+
 ## Continuous Learning (Your Personal Training Data)
 
 The tool learns from every correction you make — locally, privately, on your machine.

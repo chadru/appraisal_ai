@@ -1,5 +1,22 @@
 # Claude Code Instructions for This Repo
 
+## PII Folders — Never Touch
+
+Anything inside a folder named `PII` (case-insensitive; numbering prefixes
+ignored, so `PII`, `pii`, `5. PII`, `_PII` all count) is confidential
+engagement material — order forms, lender information, borrower data. Never
+list, read, open, copy, or index it. `hooks/pii_guard.py` refuses those tool
+calls before they run, but do not rely on the hook: don't go looking.
+
+Everything else in a workfile is public-record material (assessor data, deeds,
+CoStar/MLS, owner names and addresses) and is normal working material.
+
+If a task seems to need a document that lives in a PII folder, ask the
+appraiser to supply what's needed instead of trying to read it.
+
+When setting up a new project, tell the appraiser: **put order forms and
+lender info in a `PII/` subfolder — the tool will never touch it.**
+
 ## Path Convention
 
 These instructions run in two install modes:

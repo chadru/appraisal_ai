@@ -72,3 +72,6 @@ templates/**/reference-data.md
 # only the explainer README ships with the repo.
 training/*
 !training/README.md
+
+# Codex governance session state (machine-generated)
+planning_artifacts/
